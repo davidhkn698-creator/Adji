@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#1e130c" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta
+      name="description"
+      content="Adji Bénin — Le jeu traditionnel royal du Bénin. Affrontez le Roi d'Abomey ou défiez vos amis !"
+    />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="preload" as="image" href="/adji-cover.jpg" fetchpriority="high" />
+    <link rel="icon" type="image/jpeg" href="/adji-cover.jpg" />
+    <link rel="apple-touch-icon" href="/adji-cover.jpg" />
+    <meta property="og:title" content="Adji — L'Art Royal d'Abomey" />
+    <meta property="og:image" content="/adji-cover.jpg" />
+    <title>Adji — L'Art Royal d'Abomey</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- Cinematic Splash / Loading Screen with Official Key Art -->
+      <div id="splash-screen" class="splash-screen" aria-live="polite">
+        <img src="/adji-cover.jpg" alt="Adji Bénin" class="splash-bg-art" decoding="sync" fetchpriority="high" />
+        <div class="splash-vignette" aria-hidden="true"></div>
+        <div class="splash-content">
+          <div class="benin-flag-bar splash-flag" aria-hidden="true">
+            <img src="/benin-flag.png" alt="" class="benin-flag-img" />
+          </div>
+          <div class="splash-badge">PATRIMOINE ROYAL • BÉNIN</div>
+          <h1 class="splash-title">ADJI</h1>
+          <p class="splash-sub">L'Art Royal d'Abomey</p>
+          <div class="splash-progress-wrap">
+            <div class="splash-progress-bar" id="splash-bar"></div>
+          </div>
+          <div class="splash-status" id="splash-status">Sculpture du plateau royal…</div>
+        </div>
+      </div>
+
+      <!-- 3D WebGL Canvas -->
+      <canvas id="game-canvas" aria-label="Plateau d'Adji en 3D"></canvas>
+
+      <!-- Projected 3D Pit Seed Counters -->
+      <div id="pit-labels" aria-hidden="true"></div>
+
+      <!-- Subtle floating combo / event banner -->
+      <div id="combo-toast" class="combo-toast hidden" role="status" aria-live="polite">
+        <span id="combo-title">RAFLE !</span>
+        <span id="combo-sub">+4 graines</span>
+      </div>
+
+      <!-- Opening Cinematic Overlay (Map Name + Skip Button) -->
+      <div id="intro-hud" class="intro-hud hidden" aria-live="polite">
+        <div class="intro-banner">
+          <div class="intro-sub" id="intro-map-name">🏛️ Palais d’Abomey</div>
+          <div class="intro-matchup" id="intro-matchup">Vous  vs  Roi d’Abomey</div>
+        </div>
+        <button id="btn-skip-intro" class="skip-intro-btn" type="button">
+          Passer ⏭
+        </button>
+      </div>
+
+      <!-- In-Game Minimal HUD -->
+      <div id="hud" class="hud hidden">
+        <!-- Top Bar: Opponent Score + Quick Actions -->
+        <div class="hud-top">
+          <div class="score-card opponent" id="score-card-p1">
+            <div class="score-avatar">
+              <span id="p1-avatar">👑</span>
+            </div>
+            <div class="score-meta">
+              <span class="score-name" id="p1-name">Roi d'Abomey</span>
+              <span class="score-sub" id="p1-status">En attente</span>
+            </div>
+            <div class="score-value" id="p1-score">0</div>
+          </div>
+
+          <div class="hud-actions">
+            <div class="coin-pill" id="hud-coins" title="Pièces d’Or">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="#fcd116" stroke="#b87a10" stroke-width="1.6">
+                <circle cx="12" cy="12" r="9.5" />
+                <circle cx="12" cy="12" r="5.5" fill="none" stroke="#b87a10" stroke-width="1.3" />
+              </svg>
+              <span id="hud-coins-val">100</span>
+            </div>
+            <button id="btn-camera" class="icon-btn" title="Changer de vue" aria-label="Changer de vue">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                <circle cx="12" cy="13" r="4" />
+              </svg>
+            </button>
+            <button id="btn-cam-lock" class="icon-btn" title="Verrouiller la caméra" aria-label="Verrouiller ou déverrouiller la caméra">
+              <svg id="icon-unlocked" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                <path d="M7 11V7a5 5 0 0 1 9.9-1" />
+              </svg>
+              <svg id="icon-locked" class="hidden" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+            </button>
+            <button id="btn-rotate" class="icon-btn" title="Rotation écran (Paysage / Portrait)" aria-label="Pivoter l'écran">
+              <svg viewBox="0 0 32 32" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <g transform="rotate(-40 16 16)">
+                  <rect x="10.5" y="5.5" width="11" height="21" rx="2.4" />
+                  <line x1="14" y1="8.3" x2="18" y2="8.3" stroke-width="1.5" />
+                  <line x1="14.2" y1="23.6" x2="17.8" y2="23.6" stroke-width="1.5" />
+                </g>
+                <path d="M5.5 14.5 A11.5 11.5 0 0 1 7.2 8.8" />
+                <polyline points="4.5 9.6 7.3 8.5 8.1 11.3" />
+                <path d="M26.5 17.5 A11.5 11.5 0 0 1 24.8 23.2" />
+                <polyline points="27.5 22.4 24.7 23.5 23.9 20.7" />
+              </svg>
+            </button>
+            <button id="btn-sound" class="icon-btn" title="Son" aria-label="Activer ou couper le son">
+              <svg id="icon-sound-on" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+              </svg>
+              <svg id="icon-sound-off" class="hidden" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                <line x1="23" y1="9" x2="17" y2="15" />
+                <line x1="17" y1="9" x2="23" y2="15" />
+              </svg>
+            </button>
+            <button id="btn-rules" class="icon-btn" title="Règles" aria-label="Règles du jeu">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                <line x1="12" y1="17" x2="12.01" y2="17" />
+              </svg>
+            </button>
+            <button id="btn-menu" class="icon-btn" title="Menu" aria-label="Ouvrir le menu">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <line x1="3" y1="12" x2="21" y2="12" />
+                <line x1="3" y1="18" x2="21" y2="18" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Turn Indicator Pill -->
+        <div class="turn-banner" id="turn-banner">
+          <span class="turn-dot"></span>
+          <span id="turn-text">À vous de jouer</span>
+          <span class="turn-goal">Objectif : 25</span>
+        </div>
+
+        <!-- Bottom Bar: Player Score + Hint -->
+        <div class="hud-bottom">
+          <div class="score-card player active" id="score-card-p0">
+            <div class="score-avatar">
+              <span id="p0-avatar">🥁</span>
+            </div>
+            <div class="score-meta">
+              <span class="score-name" id="p0-name">Vous</span>
+              <span class="score-sub" id="p0-status">Choisissez un trou</span>
+            </div>
+            <div class="score-value" id="p0-score">0</div>
+          </div>
+
+          <div class="bottom-actions">
+            <button id="btn-undo" class="pill-btn hidden" title="Annuler le dernier coup">
+              ↩ Annuler
+            </button>
+            <button id="btn-restart-mini" class="pill-btn" title="Nouvelle partie">
+              ↻ Rejouer
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Splash / Main Menu Shell (Full-screen Page-by-Page Mobile Game Layout) -->
+      <div id="menu-overlay" class="overlay menu-shell">
+        <div class="game-shell">
+          <!-- Persistent Sleek Top Bar -->
+          <header class="shell-header">
+            <div class="shell-brand">
+              <div class="benin-flag-bar brand-flag" aria-hidden="true">
+                <img src="/benin-flag.png" alt="Bénin" class="benin-flag-img" />
+              </div>
+              <div class="brand-text">
+                <span class="brand-title">ADJI</span>
+                <span class="brand-sub">Abomey • Bénin</span>
+              </div>
+            </div>
+            <div class="shell-top-pills">
+              <button class="shell-pill rank-pill" id="header-rank-pill" type="button" title="Voir mon profil">
+                <span id="header-rank-num">Niv. 1</span>
+              </button>
+              <div class="shell-pill gold-pill" title="Pièces d'or">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="#fcd116" stroke="#b87a10" stroke-width="1.6">
+                  <circle cx="12" cy="12" r="9.5" />
+                  <circle cx="12" cy="12" r="5.5" fill="none" stroke="#b87a10" stroke-width="1.3" />
+                </svg>
+                <span id="header-coins-val">100</span>
+              </div>
+            </div>
+          </header>
+
+          <!-- Dynamic Page Viewport (1 page shown at a time, zero outer clutter!) -->
+          <main class="shell-pages">
+            <!-- PAGE 1: JOUER -->
+            <section class="tab-pane active" data-pane="play">
+              <div class="hero-play-card">
+                <div class="hero-badge">PATRIMOINE ROYAL</div>
+                <h2 class="hero-title">Choisissez votre duel</h2>
+                <div class="mode-grid">
+                  <button class="mode-btn active" data-mode="ai" data-level="apprenti" type="button">
+                    <span class="mode-icon">🌿</span>
+                    <span class="mode-title">Apprenti</span>
+                    <span class="mode-desc">Aide active</span>
+                  </button>
+                  <button class="mode-btn" data-mode="ai" data-level="ancien" type="button">
+                    <span class="mode-icon">🪵</span>
+                    <span class="mode-title">Ancien</span>
+                    <span class="mode-desc">Stratège</span>
+                  </button>
+                  <button class="mode-btn" data-mode="ai" data-level="roi" type="button">
+                    <span class="mode-icon">👑</span>
+                    <span class="mode-title">Roi</span>
+                    <span class="mode-desc">Maître</span>
+                  </button>
+                  <button class="mode-btn" data-mode="pvp" data-level="local" type="button">
+                    <span class="mode-icon">🤝</span>
+                    <span class="mode-title">2 Joueurs</span>
+                    <span class="mode-desc">Local</span>
+                  </button>
+                  <button class="mode-btn" data-mode="online" data-level="online" type="button">
+                    <span class="mode-icon">🌐</span>
+                    <span class="mode-title">En ligne</span>
+                    <span class="mode-desc">Duel P2P</span>
+                  </button>
+                </div>
+
+                <div id="online-panel" class="online-panel hidden">
+                  <div class="online-actions">
+                    <button id="btn-create-room" class="mini-online-btn" type="button">➕ Créer salon</button>
+                    <input id="input-room-code" class="room-input" type="text" maxlength="6" placeholder="CODE" autocomplete="off" />
+                    <button id="btn-join-room" class="mini-online-btn join" type="button">Rejoindre</button>
+                  </div>
+                  <div id="online-status" class="online-status">Créez un salon ou entrez le code d’un ami.</div>
+                </div>
+
+                <div class="summary-strip" id="selection-summary">
+                  <span id="sum-map">🏛️ Abomey</span>
+                  <span class="sum-dot">•</span>
+                  <span id="sum-board">🪵 Iroko</span>
+                  <span class="sum-dot">•</span>
+                  <span id="sum-style">✋ Main</span>
+                </div>
+
+                <button id="btn-play" class="cta-btn">
+                  JOUER MAINTENANT
+                </button>
+              </div>
+            </section>
+
+            <!-- PAGE 2: LIEUX (7 Maps) -->
+            <section class="tab-pane" data-pane="maps">
+              <div class="page-card">
+                <div class="picker-row">
+                  <span class="section-label">Espace de jeu (7 lieux du Bénin)</span>
+                  <button id="btn-rand-map" class="mini-rand-btn" type="button">🎲 Aléatoire</button>
+                </div>
+                <div class="chip-grid maps-grid-page" id="map-chips"></div>
+              </div>
+            </section>
+
+            <!-- PAGE 3: PLATEAUX & STYLE -->
+            <section class="tab-pane" data-pane="boards">
+              <div class="page-card">
+                <div class="picker-row">
+                  <span class="section-label">Plateau d’Adji (6 bois sculptés)</span>
+                  <button id="btn-rand-board" class="mini-rand-btn" type="button">🎲 Aléatoire</button>
+                </div>
+                <div class="chip-grid boards-grid-page" id="board-chips"></div>
+
+                <div class="picker-row style-row">
+                  <span class="section-label">Outil pour semer</span>
+                  <div class="style-toggle">
+                    <button id="btn-style-hand" class="mini-rand-btn active" type="button">✋ Main</button>
+                    <button id="btn-style-calabash" class="mini-rand-btn" type="button">🥣 Calebasse</button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- PAGE 4: PROFIL (Clean Sub-pages, Zero Clipping!) -->
+            <section class="tab-pane" data-pane="stats">
+              <div class="page-card profil-page-card">
+                <div class="profil-header-box">
+                  <div class="profil-rank-row">
+                    <input id="profile-name-input" class="profile-name-input" type="text" maxlength="16" value="Joueur" aria-label="Nom du joueur" />
+                    <span class="rank-badge" id="profile-rank-badge">Niv. 1</span>
+                  </div>
+                  <div class="rank-title" id="profile-rank-title">Apprenti du Village</div>
+                  <div class="xp-bar-wrap">
+                    <div class="xp-bar-fill" id="profile-xp-fill"></div>
+                  </div>
+                  <div class="xp-text" id="profile-xp-text">0 / 120 XP</div>
+                </div>
+
+                <div class="subtabs" role="tablist">
+                  <button class="subtab-btn active" data-subtab="summary" type="button">Stats</button>
+                  <button class="subtab-btn" data-subtab="challenges" type="button">Défis</button>
+                  <button class="subtab-btn" data-subtab="trophies" type="button">Trophées</button>
+                  <button class="subtab-btn" data-subtab="story" type="button">Histoire</button>
+                  <button class="subtab-btn" data-subtab="hand" type="button">Ma Main</button>
+                </div>
+
+                <div class="subtab-pane active" data-subpane="summary">
+                  <div class="stats-grid-4" id="stats-strip">
+                    <div class="stat-tile">
+                      <span class="stat-val" id="stat-coins">100</span>
+                      <span class="stat-lbl">Pièces</span>
+                    </div>
+                    <div class="stat-tile">
+                      <span class="stat-val" id="stat-wins">0</span>
+                      <span class="stat-lbl">Victoires</span>
+                    </div>
+                    <div class="stat-tile">
+                      <span class="stat-val" id="stat-streak">0</span>
+                      <span class="stat-lbl">Série</span>
+                    </div>
+                    <div class="stat-tile">
+                      <span class="stat-val" id="stat-best">0</span>
+                      <span class="stat-lbl">Max Rafle</span>
+                    </div>
+                  </div>
+                  <button id="btn-menu-rules" class="mini-online-btn rules-shortcut" type="button">
+                    📜 Lire les règles de l'Adji
+                  </button>
+                </div>
+
+                <div class="subtab-pane" data-subpane="challenges">
+                  <div class="scroll-list" id="challenges-list"></div>
+                </div>
+
+                <div class="subtab-pane" data-subpane="trophies">
+                  <div class="trophies-grid" id="trophies-grid"></div>
+                </div>
+
+                <div class="subtab-pane" data-subpane="story">
+                  <div class="scroll-list" id="story-list"></div>
+                </div>
+
+                <div class="subtab-pane" data-subpane="hand">
+                  <div class="hand-gender-row">
+                    <button id="btn-hand-homme" class="mini-rand-btn active" type="button">👨 Main Homme</button>
+                    <button id="btn-hand-femme" class="mini-rand-btn" type="button">👩 Main Femme</button>
+                  </div>
+                  <div class="scroll-list" id="hand-custom-list"></div>
+                </div>
+              </div>
+            </section>
+          </main>
+
+          <!-- Persistent Bottom Navigation Bar (Real Mobile Game Style) -->
+          <nav class="menu-tabs bottom-nav" role="tablist" aria-label="Navigation principale">
+            <button class="tab-btn active" data-tab="play" type="button" role="tab">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="6 4 20 12 6 20 6 4" fill="currentColor" fill-opacity="0.22" />
+              </svg>
+              <span>Jouer</span>
+            </button>
+            <button class="tab-btn" data-tab="maps" type="button" role="tab">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21 3 6" />
+                <line x1="9" y1="3" x2="9" y2="18" />
+                <line x1="15" y1="6" x2="15" y2="21" />
+              </svg>
+              <span>Lieux</span>
+            </button>
+            <button class="tab-btn" data-tab="boards" type="button" role="tab">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="6" width="20" height="12" rx="4" />
+                <circle cx="7.5" cy="10" r="1.4" fill="currentColor" />
+                <circle cx="12" cy="10" r="1.4" fill="currentColor" />
+                <circle cx="16.5" cy="10" r="1.4" fill="currentColor" />
+                <circle cx="7.5" cy="14" r="1.4" fill="currentColor" />
+                <circle cx="12" cy="14" r="1.4" fill="currentColor" />
+                <circle cx="16.5" cy="14" r="1.4" fill="currentColor" />
+              </svg>
+              <span>Plateaux</span>
+            </button>
+            <button class="tab-btn" data-tab="stats" type="button" role="tab">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 9H4a2 2 0 0 1 0-4h2" />
+                <path d="M18 9h2a2 2 0 0 0 0-4h-2" />
+                <path d="M4 22h16" />
+                <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+                <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+                <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+              </svg>
+              <span>Profil</span>
+            </button>
+          </nav>
+        </div>
+      </div>
+
+      <!-- Rules Modal -->
+      <div id="rules-overlay" class="overlay hidden">
+        <div class="modal-card">
+          <div class="modal-header">
+            <h2>Règles de l'Adji</h2>
+            <button id="btn-close-rules" class="close-btn" aria-label="Fermer">✕</button>
+          </div>
+          <div class="rules-list">
+            <div class="rule-item">
+              <span class="rule-num">1</span>
+              <div>
+                <strong>Semer les graines</strong>
+                <p>Touchez un de vos 6 trous (rangée du bas) pour ramasser toutes ses graines et les déposer une par une dans le sens inverse des aiguilles d'une montre.</p>
+              </div>
+            </div>
+            <div class="rule-item">
+              <span class="rule-num">2</span>
+              <div>
+                <strong>Capturer (2 ou 3)</strong>
+                <p>Si la dernière graine tombe chez l'adversaire et porte le trou à <strong>2 ou 3 graines</strong>, vous les capturez ! Les trous précédents avec 2 ou 3 graines sont aussi rafles.</p>
+              </div>
+            </div>
+            <div class="rule-item">
+              <span class="rule-num">3</span>
+              <div>
+                <strong>Nourrir l'adversaire</strong>
+                <p>Si l'adversaire n'a plus aucune graine, vous devez jouer un coup qui lui en donne si possible. On ne peut pas non plus vider entièrement son camp sans recours.</p>
+              </div>
+            </div>
+            <div class="rule-item">
+              <span class="rule-num">4</span>
+              <div>
+                <strong>Devenir Roi d'Abomey</strong>
+                <p>Le premier joueur à capturer <strong>25 graines</strong> (sur 48) remporte la partie ! Glissez sur l'écran pour admirer le plateau sous tous les angles.</p>
+              </div>
+            </div>
+          </div>
+          <button id="btn-rules-ok" class="cta-btn">Compris !</button>
+        </div>
+      </div>
+
+      <!-- Victory / Game Over Modal -->
+      <div id="victory-overlay" class="overlay hidden">
+        <div class="modal-card victory-card">
+          <div class="benin-flag-bar" aria-hidden="true">
+            <img src="/benin-flag.png" alt="Bénin" class="benin-flag-img" />
+          </div>
+          <div class="victory-trophy" id="victory-icon">👑</div>
+          <h2 id="victory-title">VICTOIRE ROYALE !</h2>
+          <p id="victory-subtitle">Vous avez triomphé du Roi d'Abomey.</p>
+
+          <div class="final-score-box">
+            <div class="final-player">
+              <span class="fp-name" id="final-p0-name">Vous</span>
+              <span class="fp-score" id="final-p0-score">25</span>
+            </div>
+            <span class="fp-vs">—</span>
+            <div class="final-player">
+              <span class="fp-name" id="final-p1-name">Roi</span>
+              <span class="fp-score" id="final-p1-score">23</span>
+            </div>
+          </div>
+
+          <div class="victory-stats">
+            <div><strong id="v-moves">0</strong><span>Coups</span></div>
+            <div><strong id="v-maxcap">0</strong><span>Max Rafle</span></div>
+            <div><strong id="v-streak">0</strong><span>Série</span></div>
+          </div>
+
+          <div class="victory-actions">
+            <button id="btn-share" class="share-btn">
+              📤 Partager mon score
+            </button>
+            <button id="btn-rematch" class="cta-btn">
+              REJOUER
+            </button>
+            <button id="btn-victory-menu" class="text-btn">
+              Changer de mode
+            </button>
+          </div>
+          <div id="share-feedback" class="share-feedback hidden">Copié dans le presse-papiers !</div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

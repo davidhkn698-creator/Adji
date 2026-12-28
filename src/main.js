@@ -1,0 +1,1095 @@
+import {
+  createInitialState,
+  cloneState,
+  getLegalMoves,
+  applyMove,
+  chooseAIMove,
+} from './game/adjiRules.js';
+import { AdjiScene3D } from './game/scene3d.js';
+import { audio } from './game/audio.js';
+import { MAPS, BOARDS, resolveChoice } from './game/themes.js';
+import { OnlineRoom } from './game/online.js';
+import {
+  CHALLENGES,
+  TROPHIES,
+  STORY_CHAPTERS,
+  HAND_ITEMS,
+  loadProfile,
+  saveProfile,
+  getLevelInfo,
+} from './game/progression.js';
+
+const STORAGE_KEY = 'adji_benin_3d_stats_v1';
+
+function loadStats() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        wins: parsed.wins || 0,
+        streak: parsed.streak || 0,
+        bestCapture: parsed.bestCapture || 0,
+        played: parsed.played || 0,
+        coins: typeof parsed.coins === 'number' ? parsed.coins : 100,
+      };
+    }
+  } catch {}
+  return { wins: 0, streak: 0, bestCapture: 0, played: 0, coins: 100 };
+}
+
+function saveStats(stats) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(stats));
+  } catch {}
+}
+
+// DOM refs
+const canvas = document.getElementById('game-canvas');
+const pitLabelsEl = document.getElementById('pit-labels');
+const hud = document.getElementById('hud');
+const menuOverlay = document.getElementById('menu-overlay');
+const rulesOverlay = document.getElementById('rules-overlay');
+const victoryOverlay = document.getElementById('victory-overlay');
+const comboToast = document.getElementById('combo-toast');
+const comboTitle = document.getElementById('combo-title');
+const comboSub = document.getElementById('combo-sub');
+
+const p0ScoreEl = document.getElementById('p0-score');
+const p1ScoreEl = document.getElementById('p1-score');
+const p0NameEl = document.getElementById('p0-name');
+const p1NameEl = document.getElementById('p1-name');
+const p0StatusEl = document.getElementById('p0-status');
+const p1StatusEl = document.getElementById('p1-status');
+const p0Card = document.getElementById('score-card-p0');
+const p1Card = document.getElementById('score-card-p1');
+const turnTextEl = document.getElementById('turn-text');
+const btnUndo = document.getElementById('btn-undo');
+
+// Create 12 reusable DOM badges for projected pit seed counters
+const badgeEls = [];
+for (let i = 0; i < 12; i++) {
+  const el = document.createElement('div');
+  el.className = 'pit-badge';
+  el.textContent = '4';
+  pitLabelsEl.appendChild(el);
+  badgeEls.push(el);
+}
+
+// App State
+let stats = loadStats();
+let profile = loadProfile();
+let gameMode = 'ai'; // 'ai' | 'pvp' | 'online'
+let aiLevel = 'apprenti'; // 'apprenti' | 'ancien' | 'roi'
+let onlineRole = null; // 'host' (player 0) | 'guest' (player 1)
+let onlineConnected = false;
+let selectedMapId = 'abomey'; // map id or 'random'
+let selectedBoardId = 'iroko'; // board id or 'random'
+let activeMap = MAPS[0];
+let activeBoard = BOARDS[0];
+let state = createInitialState();
+let historyStack = [];
+let busy = false;
+let toastTimer = null;
+
+function levelLabel(level) {
+  if (level === 'apprenti') return 'Apprenti';
+  if (level === 'ancien') return 'Ancien';
+  return "Roi d'Abomey";
+}
+
+function updateStatsUI() {
+  document.getElementById('stat-wins').textContent = stats.wins;
+  document.getElementById('stat-streak').textContent = stats.streak;
+  document.getElementById('stat-best').textContent = stats.bestCapture;
+  const statCoins = document.getElementById('stat-coins');
+  const hudCoins = document.getElementById('hud-coins-val');
+  const headerCoins = document.getElementById('header-coins-val');
+  if (statCoins) statCoins.textContent = stats.coins;
+  if (hudCoins) hudCoins.textContent = stats.coins;
+  if (headerCoins) headerCoins.textContent = stats.coins;
+  renderProfileUI();
+}
+
+function applyHandCustomTo3D() {
+  const hc = profile.handCustom;
+  scene3D.applyHandCustomization({
+    gender: hc.gender,
+    braceletItem: HAND_ITEMS.bracelets.find((x) => x.id === hc.bracelet) || HAND_ITEMS.bracelets[0],
+    ringItem: HAND_ITEMS.rings.find((x) => x.id === hc.ring) || HAND_ITEMS.rings[0],
+    sleeveItem: HAND_ITEMS.sleeves.find((x) => x.id === hc.sleeve) || HAND_ITEMS.sleeves[0],
+    nailItem: HAND_ITEMS.nails.find((x) => x.id === hc.nail) || HAND_ITEMS.nails[0],
+  });
+}
+
+function renderProfileUI() {
+  const nameInput = document.getElementById('profile-name-input');
+  const rankBadge = document.getElementById('profile-rank-badge');
+  const rankTitle = document.getElementById('profile-rank-title');
+  const xpFill = document.getElementById('profile-xp-fill');
+  const xpText = document.getElementById('profile-xp-text');
+  if (!rankBadge) return;
+
+  if (nameInput && document.activeElement !== nameInput) {
+    nameInput.value = profile.name || 'Joueur';
+  }
+  const lvl = getLevelInfo(profile.xp);
+  rankBadge.textContent = `Niv. ${lvl.level}`;
+  const headerRank = document.getElementById('header-rank-num');
+  if (headerRank) headerRank.textContent = `Niv. ${lvl.level}`;
+  rankTitle.textContent = lvl.title;
+  xpFill.style.width = `${lvl.pct}%`;
+  xpText.textContent = `${profile.xp} / ${lvl.nextXp} XP`;
+
+  // Render Challenges
+  const chList = document.getElementById('challenges-list');
+  if (chList) {
+    chList.innerHTML = '';
+    CHALLENGES.forEach((ch) => {
+      const val = Math.min(ch.goal, profile[ch.progressKey] || 0);
+      const done = val >= ch.goal;
+      const el = document.createElement('div');
+      el.className = `prog-card ${done ? 'done' : ''}`;
+      el.innerHTML = `<div class="prog-icon">${ch.icon}</div>
+        <div class="prog-body">
+          <div class="prog-title">${ch.title} ${done ? '✓' : `(${val}/${ch.goal})`}</div>
+          <div class="prog-desc">${ch.desc}</div>
+          <div class="prog-reward">+${ch.rewardCoins} 🪙  •  +${ch.rewardXp} XP</div>
+        </div>`;
+      chList.appendChild(el);
+    });
+  }
+
+  // Render Trophies
+  const trGrid = document.getElementById('trophies-grid');
+  if (trGrid) {
+    trGrid.innerHTML = '';
+    TROPHIES.forEach((t) => {
+      const ok = t.unlock(profile);
+      const el = document.createElement('div');
+      el.className = `trophy-tile ${ok ? 'unlocked' : ''}`;
+      el.title = t.desc;
+      el.innerHTML = `<span>${ok ? t.icon : '🔒'}</span><strong>${t.title}</strong>`;
+      trGrid.appendChild(el);
+    });
+  }
+
+  // Render True Story Chapters
+  const stList = document.getElementById('story-list');
+  if (stList) {
+    stList.innerHTML = '';
+    STORY_CHAPTERS.forEach((ch) => {
+      const ok = ch.unlock(profile);
+      const el = document.createElement('div');
+      el.className = `prog-card ${ok ? '' : 'locked'}`;
+      el.innerHTML = `<div class="prog-icon">${ok ? '📜' : '🔒'}</div>
+        <div class="prog-body">
+          <div class="prog-title">${ch.title}</div>
+          <div class="prog-desc">${ok ? ch.text : `Condition : ${ch.req}`}</div>
+        </div>`;
+      stList.appendChild(el);
+    });
+  }
+
+  // Render Hand Customization (Homme/Femme + earned accessories)
+  const btnHomme = document.getElementById('btn-hand-homme');
+  const btnFemme = document.getElementById('btn-hand-femme');
+  btnHomme?.classList.toggle('active', profile.handCustom.gender === 'homme');
+  btnFemme?.classList.toggle('active', profile.handCustom.gender === 'femme');
+
+  const hList = document.getElementById('hand-custom-list');
+  if (hList) {
+    hList.innerHTML = '';
+    const cats = [
+      { key: 'bracelet', label: 'Bracelets', items: HAND_ITEMS.bracelets },
+      { key: 'ring', label: 'Bagues', items: HAND_ITEMS.rings },
+      { key: 'sleeve', label: 'Pagnes / Manches', items: HAND_ITEMS.sleeves },
+      { key: 'nail', label: 'Ongles / Vernis', items: HAND_ITEMS.nails },
+    ];
+    cats.forEach((cat) => {
+      const h = document.createElement('div');
+      h.className = 'custom-cat-title';
+      h.textContent = cat.label;
+      hList.appendChild(h);
+
+      const row = document.createElement('div');
+      row.className = 'custom-chip-row';
+      cat.items.forEach((item) => {
+        const unlocked = item.unlock(profile);
+        const selected = profile.handCustom[cat.key] === item.id;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `custom-item-btn ${selected ? 'selected' : ''} ${unlocked ? '' : 'locked'}`;
+        btn.innerHTML = `${unlocked ? '' : '🔒 '}${item.name}<small>${unlocked ? (selected ? 'Équipé' : 'Toucher pour équiper') : item.reqText}</small>`;
+        btn.addEventListener('click', () => {
+          if (!unlocked) return;
+          audio.playTap();
+          profile.handCustom[cat.key] = item.id;
+          saveProfile(profile);
+          applyHandCustomTo3D();
+          renderProfileUI();
+        });
+        row.appendChild(btn);
+      });
+      hList.appendChild(row);
+    });
+  }
+}
+
+function recordProgressionMatch(wonByP0, isDraw) {
+  const prevLvl = getLevelInfo(profile.xp).level;
+  profile.played += 1;
+  profile.xp += 35;
+
+  if (state.maxCapture[0] > profile.bestCapture) {
+    profile.bestCapture = state.maxCapture[0];
+  }
+  if (state.maxCapture[0] >= 4) {
+    profile.rafles4 += 1;
+  }
+
+  if (wonByP0) {
+    profile.wins += 1;
+    profile.streak += 1;
+    if (profile.streak > profile.bestStreak) profile.bestStreak = profile.streak;
+    profile.xp += aiLevel === 'roi' ? 140 : aiLevel === 'ancien' ? 90 : 55;
+    if (activeMap.id === 'amazone') profile.winsAmazone += 1;
+    if (activeMap.id === 'pendjari') profile.winsPendjari += 1;
+    if (gameMode === 'ai' && aiLevel === 'ancien') profile.winsAncien += 1;
+    if (gameMode === 'ai' && aiLevel === 'roi') profile.winsRoi += 1;
+  } else if (!isDraw) {
+    profile.streak = 0;
+  }
+
+  // Check & automatically claim newly completed challenges!
+  let unlockedMsg = '';
+  CHALLENGES.forEach((ch) => {
+    if (
+      !profile.claimedChallenges.includes(ch.id) &&
+      (profile[ch.progressKey] || 0) >= ch.goal
+    ) {
+      profile.claimedChallenges.push(ch.id);
+      stats.coins += ch.rewardCoins;
+      profile.xp += ch.rewardXp;
+      unlockedMsg = `Défi réussi : ${ch.title} (+${ch.rewardCoins} 🪙)`;
+    }
+  });
+
+  const newLvl = getLevelInfo(profile.xp).level;
+  saveProfile(profile);
+  saveStats(stats);
+  renderProfileUI();
+
+  if (newLvl > prevLvl) {
+    showCombo(`NIVEAU ${newLvl} !`, getLevelInfo(profile.xp).title);
+  } else if (unlockedMsg) {
+    showCombo('DÉFI ACCOMPLI !', unlockedMsg);
+  }
+}
+
+function addCoins(amount) {
+  if (amount <= 0) return;
+  stats.coins += amount;
+  saveStats(stats);
+  updateStatsUI();
+}
+
+function showCombo(title, sub) {
+  clearTimeout(toastTimer);
+  comboTitle.textContent = title;
+  comboSub.textContent = sub;
+  comboToast.classList.remove('hidden');
+  // Restart animation
+  comboToast.style.animation = 'none';
+  comboToast.offsetHeight;
+  comboToast.style.animation = '';
+  toastTimer = setTimeout(() => {
+    comboToast.classList.add('hidden');
+  }, 1550);
+}
+
+// Initialize 3D Scene
+function haptic(pattern) {
+  try {
+    if (navigator.vibrate) navigator.vibrate(pattern);
+  } catch {}
+}
+
+const scene3D = new AdjiScene3D(canvas, {
+  onPitClick: (pitIndex) => {
+    haptic(14);
+    handleHumanMove(pitIndex);
+  },
+  onSeedDrop: (count) => {
+    audio.playSeedDrop(count);
+    haptic(6);
+  },
+  onCaptureBurst: (count, player) => {
+    audio.playCapture(count);
+    haptic(count >= 4 ? [28, 22, 42] : [20, 18, 24]);
+    const label =
+      count >= 7
+        ? 'RAFLE ROYALE !'
+        : count >= 5
+        ? 'GRANDE PRISE !'
+        : count >= 4
+        ? 'RAFLE !'
+        : 'PRISE !';
+    const bonusCoins = player === 0 || gameMode === 'pvp' ? (count >= 4 ? 15 : 5) : 0;
+    if (bonusCoins > 0) addCoins(bonusCoins);
+    const who =
+      gameMode === 'ai'
+        ? player === 0
+          ? `+${count} graines  •  +${bonusCoins} 🪙`
+          : `+${count} graines pour ${levelLabel(aiLevel)}`
+        : `+${count} graines pour Joueur ${player + 1}`;
+    showCombo(label, who);
+  },
+  onLabelsUpdate: (projected) => {
+    const show = !hud.classList.contains('hidden');
+    for (const item of projected) {
+      const el = badgeEls[item.index];
+      el.style.display = show ? 'flex' : 'none';
+      el.style.left = `${item.x}px`;
+      el.style.top = `${item.y}px`;
+      el.innerHTML =
+        item.capHint > 0
+          ? `${item.count}<span class="pit-cap-tag">+${item.capHint}</span>`
+          : `${item.count}`;
+      el.classList.toggle('empty', item.count === 0);
+      el.classList.toggle('legal', item.legal);
+      el.classList.toggle('has-cap', item.capHint > 0);
+      el.classList.toggle('hovered', item.hovered && item.legal);
+    }
+  },
+});
+
+scene3D.syncState(state);
+
+function updateHUD() {
+  p0ScoreEl.textContent = state.stores[0];
+  p1ScoreEl.textContent = state.stores[1];
+
+  const isP0Turn = state.turn === 0;
+  p0Card.classList.toggle('active', isP0Turn && !state.gameOver);
+  p1Card.classList.toggle('active', !isP0Turn && !state.gameOver);
+
+  if (gameMode === 'ai') {
+    p0NameEl.textContent = 'Vous';
+    p1NameEl.textContent = levelLabel(aiLevel);
+    document.getElementById('p1-avatar').textContent =
+      aiLevel === 'roi' ? '👑' : aiLevel === 'ancien' ? '🪵' : '🌿';
+    p0StatusEl.textContent = isP0Turn ? 'Votre tour' : 'En attente';
+    p1StatusEl.textContent = !isP0Turn ? 'Réfléchit…' : 'En attente';
+    turnTextEl.textContent = isP0Turn ? 'À vous de jouer' : `${levelLabel(aiLevel)} joue…`;
+  } else if (gameMode === 'online') {
+    const myPlayer = onlineRole === 'guest' ? 1 : 0;
+    const isMyTurn = state.turn === myPlayer;
+    p0NameEl.textContent = myPlayer === 0 ? 'Vous (Hôte)' : 'Adversaire';
+    p1NameEl.textContent = myPlayer === 1 ? 'Vous (Invité)' : 'Adversaire';
+    document.getElementById('p1-avatar').textContent = '🌐';
+    p0StatusEl.textContent = isP0Turn ? 'Joue…' : 'En attente';
+    p1StatusEl.textContent = !isP0Turn ? 'Joue…' : 'En attente';
+    turnTextEl.textContent = isMyTurn ? 'À vous de jouer !' : 'Tour de l’adversaire…';
+  } else {
+    p0NameEl.textContent = 'Joueur 1';
+    p1NameEl.textContent = 'Joueur 2';
+    document.getElementById('p1-avatar').textContent = '🪘';
+    p0StatusEl.textContent = isP0Turn ? 'Rangée du bas' : 'En attente';
+    p1StatusEl.textContent = !isP0Turn ? 'Rangée du haut' : 'En attente';
+    turnTextEl.textContent = isP0Turn ? 'Tour : Joueur 1' : 'Tour : Joueur 2';
+  }
+
+  btnUndo.classList.toggle(
+    'hidden',
+    historyStack.length === 0 || busy || state.gameOver || gameMode === 'online'
+  );
+
+  const myPlayer = gameMode === 'online' ? (onlineRole === 'guest' ? 1 : 0) : state.turn;
+  const isHumanInputAllowed =
+    !state.gameOver &&
+    !busy &&
+    (gameMode === 'pvp' ||
+      (gameMode === 'ai' && state.turn === 0) ||
+      (gameMode === 'online' && onlineConnected && state.turn === myPlayer));
+  const legal = isHumanInputAllowed ? getLegalMoves(state, state.turn) : [];
+  // Green/red capture hints & 3D arc ONLY enabled in Apprenti mode!
+  const assistEnabled = gameMode === 'ai' && aiLevel === 'apprenti';
+  scene3D.setTurnContext(state.turn, legal, isHumanInputAllowed, assistEnabled);
+}
+
+function applySelectedThemes() {
+  activeMap = resolveChoice(MAPS, selectedMapId);
+  activeBoard = resolveChoice(BOARDS, selectedBoardId);
+  scene3D.applyMapTheme(activeMap);
+  scene3D.applyBoardTheme(activeBoard);
+}
+
+const introHud = document.getElementById('intro-hud');
+const introMapNameEl = document.getElementById('intro-map-name');
+const introMatchupEl = document.getElementById('intro-matchup');
+const btnSkipIntro = document.getElementById('btn-skip-intro');
+
+btnSkipIntro?.addEventListener('click', () => {
+  audio.playTap();
+  scene3D.skipIntro();
+});
+
+async function startNewGame() {
+  audio.ensureContext();
+  audio.playTap();
+  applySelectedThemes();
+
+  state = createInitialState();
+  historyStack = [];
+  busy = true;
+  scene3D.syncState(state);
+  menuOverlay.classList.add('hidden');
+  victoryOverlay.classList.add('hidden');
+  hud.classList.add('hidden');
+
+  // Show unhurried cinematic introducing the chosen Beninese map space!
+  if (introMapNameEl) introMapNameEl.textContent = `${activeMap.icon} ${activeMap.name}`;
+  if (introMatchupEl) {
+    introMatchupEl.textContent =
+      gameMode === 'ai'
+        ? `Vous  vs  ${levelLabel(aiLevel)}`
+        : gameMode === 'online'
+        ? 'Duel en ligne'
+        : 'Joueur 1  vs  Joueur 2';
+  }
+  introHud?.classList.remove('hidden');
+
+  await scene3D.playMatchIntro(7.8);
+
+  introHud?.classList.add('hidden');
+  hud.classList.remove('hidden');
+  busy = false;
+  scene3D.triggerCoinFlip();
+  updateHUD();
+}
+
+function handleGameOver() {
+  const p0 = state.stores[0];
+  const p1 = state.stores[1];
+  const wonByP0 = state.winner === 0;
+  const isDraw = state.winner === 'draw';
+
+  if (gameMode === 'ai' || gameMode === 'online') {
+    const myIdx = gameMode === 'online' && onlineRole === 'guest' ? 1 : 0;
+    const iWon = state.winner === myIdx;
+    const myMaxCap = state.maxCapture[myIdx];
+
+    stats.played += 1;
+    if (iWon) {
+      stats.wins += 1;
+      stats.streak += 1;
+      const winBonus =
+        gameMode === 'online' ? 120 : aiLevel === 'roi' ? 200 : aiLevel === 'ancien' ? 100 : 50;
+      stats.coins += winBonus + Math.min(stats.streak * 10, 50);
+    } else if (!isDraw) {
+      stats.streak = 0;
+      stats.coins += 10; // Participation coin reward
+    }
+    if (myMaxCap > stats.bestCapture) {
+      stats.bestCapture = myMaxCap;
+    }
+    saveStats(stats);
+    recordProgressionMatch(iWon, isDraw);
+    updateStatsUI();
+  }
+
+  audio.playVictory(gameMode === 'pvp' ? true : wonByP0);
+
+  document.getElementById('victory-icon').textContent = isDraw ? '🤝' : wonByP0 ? '👑' : '🥁';
+  document.getElementById('victory-title').textContent = isDraw
+    ? 'ÉGALITÉ PARFAITE !'
+    : gameMode === 'pvp'
+    ? `JOUEUR ${state.winner + 1} GAGNE !`
+    : wonByP0
+    ? 'VICTOIRE ROYALE !'
+    : 'DÉFAITE HONORABLE';
+  document.getElementById('victory-subtitle').textContent = isDraw
+    ? 'Deux grands stratèges se neutralisent.'
+    : gameMode === 'pvp'
+    ? "Quelle maîtrise de l'Adji !"
+    : wonByP0
+    ? `Vous avez vaincu ${levelLabel(aiLevel)} !`
+    : `${levelLabel(aiLevel)} remporte la manche. Prenez votre revanche !`;
+
+  document.getElementById('final-p0-name').textContent = gameMode === 'ai' ? 'Vous' : 'Joueur 1';
+  document.getElementById('final-p1-name').textContent =
+    gameMode === 'ai' ? levelLabel(aiLevel) : 'Joueur 2';
+  document.getElementById('final-p0-score').textContent = p0;
+  document.getElementById('final-p1-score').textContent = p1;
+  document.getElementById('v-moves').textContent = state.moveCount;
+  document.getElementById('v-maxcap').textContent = Math.max(
+    state.maxCapture[0],
+    state.maxCapture[1]
+  );
+  document.getElementById('v-streak').textContent = stats.streak;
+  document.getElementById('share-feedback').classList.add('hidden');
+
+  setTimeout(() => {
+    victoryOverlay.classList.remove('hidden');
+  }, 550);
+}
+
+async function executeMove(pitIndex) {
+  const player = state.turn;
+  const result = applyMove(state, pitIndex);
+  if (!result) return;
+
+  busy = true;
+  audio.playPickup();
+  updateHUD();
+
+  await scene3D.animateMove(player, pitIndex, result.sim, result.nextState);
+  state = result.nextState;
+  busy = false;
+  updateHUD();
+
+  if (state.gameOver) {
+    handleGameOver();
+    return;
+  }
+
+  // Trigger AI turn smoothly
+  if (gameMode === 'ai' && state.turn === 1) {
+    busy = true;
+    updateHUD();
+    setTimeout(async () => {
+      const aiPit = chooseAIMove(state, aiLevel);
+      if (aiPit === null) {
+        busy = false;
+        updateHUD();
+        return;
+      }
+      await executeMove(aiPit);
+    }, 520);
+  }
+}
+
+async function handleHumanMove(pitIndex) {
+  if (busy || state.gameOver) return;
+  if (gameMode === 'online') {
+    if (!onlineConnected) return;
+    onlineRoom.sendMove(pitIndex);
+  } else {
+    historyStack.push(cloneState(state));
+    if (historyStack.length > 10) historyStack.shift();
+  }
+  await executeMove(pitIndex);
+}
+
+// Online P2P Multiplayer Controller
+const onlinePanel = document.getElementById('online-panel');
+const onlineStatusEl = document.getElementById('online-status');
+const inputRoomCode = document.getElementById('input-room-code');
+const btnCreateRoom = document.getElementById('btn-create-room');
+const btnJoinRoom = document.getElementById('btn-join-room');
+
+const onlineRoom = new OnlineRoom({
+  onStatus: (msg) => {
+    onlineStatusEl.textContent = msg;
+  },
+  onReady: (code) => {
+    inputRoomCode.value = code;
+    onlineStatusEl.textContent = `Salon prêt ! Partagez le code : ${code}`;
+  },
+  onConnected: (role) => {
+    onlineRole = role;
+    onlineConnected = true;
+    gameMode = 'online';
+    onlineStatusEl.textContent = 'Adversaire connecté ! Lancement…';
+    if (role === 'host') {
+      onlineRoom.sendTheme(activeMap.id, activeBoard.id);
+    }
+    startNewGame();
+  },
+  onTheme: (mapId, boardId) => {
+    selectedMapId = mapId;
+    selectedBoardId = boardId;
+    syncChipUI();
+    applySelectedThemes();
+  },
+  onMove: (pitIndex) => {
+    if (!busy && !state.gameOver) {
+      executeMove(pitIndex);
+    }
+  },
+  onRematch: () => {
+    startNewGame();
+  },
+  onDisconnect: () => {
+    onlineConnected = false;
+    showCombo('DÉCONNEXION', 'L’adversaire a quitté la partie');
+  },
+  onError: (msg) => {
+    onlineStatusEl.textContent = msg;
+  },
+});
+
+btnCreateRoom.addEventListener('click', () => {
+  audio.playTap();
+  onlineRoom.createRoom();
+});
+
+btnJoinRoom.addEventListener('click', () => {
+  audio.playTap();
+  onlineRoom.joinRoom(inputRoomCode.value);
+});
+
+// Hand / Calabash sowing style toggle
+let sowingStyle = 'hand';
+const btnStyleHand = document.getElementById('btn-style-hand');
+const btnStyleCalabash = document.getElementById('btn-style-calabash');
+
+function updateSummaryStrip() {
+  const sumMap = document.getElementById('sum-map');
+  const sumBoard = document.getElementById('sum-board');
+  const sumStyle = document.getElementById('sum-style');
+  if (!sumMap) return;
+
+  if (selectedMapId === 'random') {
+    sumMap.textContent = '🎲 Lieu aléatoire';
+  } else {
+    const m = MAPS.find((x) => x.id === selectedMapId) || MAPS[0];
+    sumMap.textContent = `${m.icon} ${m.name.split(' ')[0]}`;
+  }
+  if (selectedBoardId === 'random') {
+    sumBoard.textContent = '🎲 Plateau aléatoire';
+  } else {
+    const b = BOARDS.find((x) => x.id === selectedBoardId) || BOARDS[0];
+    sumBoard.textContent = `${b.icon} ${b.name.split(' ')[0]}`;
+  }
+  sumStyle.textContent = sowingStyle === 'calabash' ? '🥣 Calebasse' : '✋ Main 3D';
+}
+
+// Pro Menu Tabs switching
+document.querySelectorAll('.tab-btn').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    audio.playTap();
+    const target = tab.dataset.tab;
+    document.querySelectorAll('.tab-btn').forEach((t) => t.classList.remove('active'));
+    document.querySelectorAll('.tab-pane').forEach((p) => p.classList.remove('active'));
+    tab.classList.add('active');
+    const pane = document.querySelector(`.tab-pane[data-pane="${target}"]`);
+    if (pane) pane.classList.add('active');
+  });
+});
+
+document.getElementById('btn-menu-rules')?.addEventListener('click', () => {
+  audio.playTap();
+  rulesOverlay.classList.remove('hidden');
+});
+
+btnStyleHand.addEventListener('click', () => {
+  audio.playTap();
+  sowingStyle = 'hand';
+  btnStyleHand.classList.add('active');
+  btnStyleCalabash.classList.remove('active');
+  scene3D.setHandStyle('hand');
+  updateSummaryStrip();
+});
+btnStyleCalabash.addEventListener('click', () => {
+  audio.playTap();
+  sowingStyle = 'calabash';
+  btnStyleCalabash.classList.add('active');
+  btnStyleHand.classList.remove('active');
+  scene3D.setHandStyle('calabash');
+  updateSummaryStrip();
+});
+
+// Mode selection buttons
+document.querySelectorAll('.mode-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    audio.playTap();
+    document.querySelectorAll('.mode-btn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    gameMode = btn.dataset.mode;
+    aiLevel = btn.dataset.level;
+    onlinePanel.classList.toggle('hidden', gameMode !== 'online');
+  });
+});
+
+// Build 6 Map & 6 Board selector chips with live 3D preview
+const mapChipsEl = document.getElementById('map-chips');
+const boardChipsEl = document.getElementById('board-chips');
+const btnRandMap = document.getElementById('btn-rand-map');
+const btnRandBoard = document.getElementById('btn-rand-board');
+
+function syncChipUI() {
+  mapChipsEl.querySelectorAll('.chip-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.id === selectedMapId);
+  });
+  btnRandMap.classList.toggle('active', selectedMapId === 'random');
+
+  boardChipsEl.querySelectorAll('.chip-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.id === selectedBoardId);
+  });
+  btnRandBoard.classList.toggle('active', selectedBoardId === 'random');
+  updateSummaryStrip();
+}
+
+MAPS.forEach((m) => {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'chip-btn';
+  btn.dataset.id = m.id;
+  btn.innerHTML = `<span>${m.icon}</span><span>${m.name.split(' ')[0]}</span>`;
+  btn.title = m.name;
+  btn.addEventListener('click', () => {
+    audio.playTap();
+    selectedMapId = m.id;
+    syncChipUI();
+    scene3D.applyMapTheme(m);
+  });
+  mapChipsEl.appendChild(btn);
+});
+
+BOARDS.forEach((b) => {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'chip-btn';
+  btn.dataset.id = b.id;
+  btn.innerHTML = `<span>${b.icon}</span><span>${b.name.split(' ')[0]}</span>`;
+  btn.title = b.name;
+  btn.addEventListener('click', () => {
+    audio.playTap();
+    selectedBoardId = b.id;
+    syncChipUI();
+    scene3D.applyBoardTheme(b);
+  });
+  boardChipsEl.appendChild(btn);
+});
+
+btnRandMap.addEventListener('click', () => {
+  audio.playTap();
+  selectedMapId = 'random';
+  syncChipUI();
+  scene3D.applyMapTheme(resolveChoice(MAPS, 'random'));
+});
+
+btnRandBoard.addEventListener('click', () => {
+  audio.playTap();
+  selectedBoardId = 'random';
+  syncChipUI();
+  scene3D.applyBoardTheme(resolveChoice(BOARDS, 'random'));
+});
+
+syncChipUI();
+applySelectedThemes();
+
+// UI Buttons
+document.getElementById('btn-play').addEventListener('click', startNewGame);
+document.getElementById('btn-rematch').addEventListener('click', () => {
+  if (gameMode === 'online' && onlineConnected) onlineRoom.sendRematch();
+  startNewGame();
+});
+document.getElementById('btn-restart-mini').addEventListener('click', () => {
+  if (gameMode === 'online' && onlineConnected) onlineRoom.sendRematch();
+  startNewGame();
+});
+
+document.getElementById('btn-menu').addEventListener('click', () => {
+  audio.playTap();
+  hud.classList.add('hidden');
+  victoryOverlay.classList.add('hidden');
+  menuOverlay.classList.remove('hidden');
+  scene3D.setTurnContext(0, [], false);
+});
+
+document.getElementById('btn-victory-menu').addEventListener('click', () => {
+  audio.playTap();
+  victoryOverlay.classList.add('hidden');
+  hud.classList.add('hidden');
+  menuOverlay.classList.remove('hidden');
+  scene3D.setTurnContext(0, [], false);
+});
+
+document.getElementById('btn-camera').addEventListener('click', () => {
+  audio.playTap();
+  const res = scene3D.toggleCameraMode();
+  showCombo('CAMÉRA', res.label);
+});
+
+const btnCamLock = document.getElementById('btn-cam-lock');
+btnCamLock.addEventListener('click', () => {
+  audio.playTap();
+  const locked = scene3D.toggleCameraLock();
+  btnCamLock.classList.toggle('active-lock', locked);
+  document.getElementById('icon-unlocked').classList.toggle('hidden', locked);
+  document.getElementById('icon-locked').classList.toggle('hidden', !locked);
+  showCombo(
+    locked ? 'CAMÉRA FIXE' : 'CAMÉRA LIBRE',
+    locked ? 'Touchez les trous sans bouger la vue' : 'Glissez pour tourner le plateau'
+  );
+});
+
+// Mobile Screen Rotation Button (Fullscreen + Landscape/Portrait lock)
+let isLandscapeWanted = false;
+document.getElementById('btn-rotate')?.addEventListener('click', async () => {
+  audio.playTap();
+  isLandscapeWanted = !isLandscapeWanted;
+  const target = isLandscapeWanted ? 'landscape' : 'portrait';
+  try {
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+      await document.documentElement.requestFullscreen();
+    }
+    if (screen.orientation && screen.orientation.lock) {
+      await screen.orientation.lock(target);
+      showCombo(
+        isLandscapeWanted ? 'MODE PAYSAGE' : 'MODE PORTRAIT',
+        'Écran verrouillé pour un meilleur confort'
+      );
+      setTimeout(() => scene3D.applyCameraPreset(scene3D.cameraMode, false), 180);
+      return;
+    }
+  } catch {
+    // Graceful fallback when browser blocks orientation lock (e.g. desktop / HTTP)
+  }
+  showCombo(
+    'ROTATION ÉCRAN',
+    isLandscapeWanted ? 'Activez la rotation auto et tournez le téléphone' : 'Repassez en mode portrait'
+  );
+});
+
+document.getElementById('btn-sound').addEventListener('click', () => {
+  const next = !audio.enabled;
+  audio.setEnabled(next);
+  document.getElementById('icon-sound-on').classList.toggle('hidden', !next);
+  document.getElementById('icon-sound-off').classList.toggle('hidden', next);
+  if (next) audio.playTap();
+});
+
+document.getElementById('btn-rules').addEventListener('click', () => {
+  audio.playTap();
+  rulesOverlay.classList.remove('hidden');
+});
+document.getElementById('btn-close-rules').addEventListener('click', () => {
+  rulesOverlay.classList.add('hidden');
+});
+document.getElementById('btn-rules-ok').addEventListener('click', () => {
+  rulesOverlay.classList.add('hidden');
+});
+
+btnUndo.addEventListener('click', () => {
+  if (busy || historyStack.length === 0 || state.gameOver) return;
+  audio.playTap();
+  state = historyStack.pop();
+  scene3D.syncState(state);
+  updateHUD();
+});
+
+// Viral Share Button (Generates a branded PNG card with live 3D board snapshot!)
+async function buildShareCardBlob(p0, p1, opponentName, maxCap) {
+  const c = document.createElement('canvas');
+  c.width = 1080;
+  c.height = 1080;
+  const ctx = c.getContext('2d');
+
+  // Rich ebony background gradient
+  const bg = ctx.createLinearGradient(0, 0, 0, 1080);
+  bg.addColorStop(0, '#2a180d');
+  bg.addColorStop(1, '#120a05');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 1080, 1080);
+
+  // Benin flag bar at top
+  ctx.fillStyle = '#008751';
+  ctx.fillRect(0, 0, 360, 18);
+  ctx.fillStyle = '#fcd116';
+  ctx.fillRect(360, 0, 360, 18);
+  ctx.fillStyle = '#e8112d';
+  ctx.fillRect(720, 0, 360, 18);
+
+  // Header
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#eab338';
+  ctx.font = '700 28px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillText('JEU TRADITIONNEL ROYAL • BÉNIN', 540, 86);
+  ctx.fillStyle = '#f7eedc';
+  ctx.font = '800 72px Georgia, serif';
+  ctx.fillText('ADJI', 540, 166);
+
+  // Embed live 3D board screenshot
+  try {
+    const dataUrl = scene3D.getSnapshotDataUrl();
+    const img = await new Promise((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = reject;
+      i.src = dataUrl;
+    });
+    const boxX = 76;
+    const boxY = 205;
+    const boxW = 928;
+    const boxH = 520;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(boxX, boxY, boxW, boxH, 28);
+    ctx.clip();
+    const scale = Math.max(boxW / img.width, boxH / img.height);
+    const dw = img.width * scale;
+    const dh = img.height * scale;
+    ctx.drawImage(img, boxX + (boxW - dw) * 0.5, boxY + (boxH - dh) * 0.5, dw, dh);
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(234, 179, 56, 0.72)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(boxX, boxY, boxW, boxH, 28);
+    ctx.stroke();
+  } catch {}
+
+  // Score panel
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+  ctx.beginPath();
+  ctx.roundRect(120, 760, 840, 180, 26);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(234, 179, 56, 0.35)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = '#c8b699';
+  ctx.font = '700 24px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillText(gameMode === 'ai' ? 'VOUS' : 'JOUEUR 1', 330, 812);
+  ctx.fillText(opponentName.toUpperCase(), 750, 812);
+
+  ctx.fillStyle = '#ffd96a';
+  ctx.font = '800 84px Georgia, serif';
+  ctx.fillText(`${p0}`, 330, 902);
+  ctx.fillText(`${p1}`, 750, 902);
+  ctx.fillStyle = '#c8b699';
+  ctx.font = '700 44px sans-serif';
+  ctx.fillText('—', 540, 892);
+
+  // Footer CTA
+  ctx.fillStyle = '#eab338';
+  ctx.font = '700 28px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillText(`Meilleure rafle : ${maxCap} graines  •  Qui peut me battre ?`, 540, 1012);
+
+  return new Promise((resolve) => c.toBlob(resolve, 'image/png'));
+}
+
+document.getElementById('btn-share').addEventListener('click', async () => {
+  const p0 = state.stores[0];
+  const p1 = state.stores[1];
+  const opponentName = gameMode === 'ai' ? levelLabel(aiLevel) : 'Joueur 2';
+  const maxCap = Math.max(state.maxCapture[0], state.maxCapture[1]);
+  const text =
+    gameMode === 'ai'
+      ? `🇧🇯 Adji Bénin — Score final : ${p0} - ${p1} contre ${opponentName} ! Ma meilleure rafle : ${state.maxCapture[0]} graines. Qui peut me battre ? 👑`
+      : `🇧🇯 Adji Bénin — Duel royal terminé : ${p0} - ${p1} ! Viens jouer au jeu traditionnel du Bénin ! 👑`;
+
+  const feedback = document.getElementById('share-feedback');
+  try {
+    const blob = await buildShareCardBlob(p0, p1, opponentName, maxCap);
+    if (blob) {
+      const file = new File([blob], 'adji-benin-score.png', { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ title: 'Adji Bénin', text, files: [file] });
+        return;
+      }
+      // Download the viral card automatically on desktop
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'adji-benin-score.png';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      feedback.textContent = 'Carte score PNG téléchargée !';
+      feedback.classList.remove('hidden');
+      setTimeout(() => feedback.classList.add('hidden'), 2800);
+      return;
+    }
+  } catch {
+    // Fall back to clipboard text
+  }
+
+  try {
+    await navigator.clipboard.writeText(`${text} ${window.location.href}`);
+    feedback.textContent = 'Copié dans le presse-papiers !';
+    feedback.classList.remove('hidden');
+    setTimeout(() => feedback.classList.add('hidden'), 2600);
+  } catch {
+    feedback.textContent = text;
+    feedback.classList.remove('hidden');
+  }
+});
+
+// Initial stats display & hand customization
+applyHandCustomTo3D();
+updateStatsUI();
+
+// Profil sub-tabs, name editing & Homme/Femme hand toggle
+document.querySelectorAll('.subtab-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    audio.playTap();
+    const target = btn.dataset.subtab;
+    document.querySelectorAll('.subtab-btn').forEach((b) => b.classList.remove('active'));
+    document.querySelectorAll('.subtab-pane').forEach((p) => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelector(`.subtab-pane[data-subpane="${target}"]`)?.classList.add('active');
+  });
+});
+
+document.getElementById('profile-name-input')?.addEventListener('input', (e) => {
+  profile.name = e.target.value.trim() || 'Joueur';
+  saveProfile(profile);
+});
+
+document.getElementById('btn-hand-homme')?.addEventListener('click', () => {
+  audio.playTap();
+  profile.handCustom.gender = 'homme';
+  saveProfile(profile);
+  applyHandCustomTo3D();
+  renderProfileUI();
+});
+
+document.getElementById('header-rank-pill')?.addEventListener('click', () => {
+  audio.playTap();
+  document.querySelectorAll('.tab-btn').forEach((t) => t.classList.remove('active'));
+  document.querySelectorAll('.tab-pane').forEach((p) => p.classList.remove('active'));
+  document.querySelector('.tab-btn[data-tab="stats"]')?.classList.add('active');
+  document.querySelector('.tab-pane[data-pane="stats"]')?.classList.add('active');
+});
+
+document.getElementById('btn-hand-femme')?.addEventListener('click', () => {
+  audio.playTap();
+  profile.handCustom.gender = 'femme';
+  saveProfile(profile);
+  applyHandCustomTo3D();
+  renderProfileUI();
+});
+
+// Cinematic Splash Loading Sequence
+(function runSplashSequence() {
+  const splash = document.getElementById('splash-screen');
+  const bar = document.getElementById('splash-bar');
+  const status = document.getElementById('splash-status');
+  if (!splash || !bar || !status) return;
+
+  const steps = [
+    { p: 24, msg: 'Sculpture du plateau royal…' },
+    { p: 52, msg: 'Polissage des 48 graines d’Adji…' },
+    { p: 80, msg: 'Préparation des 6 lieux du Bénin…' },
+    { p: 100, msg: 'Prêt à jouer !' },
+  ];
+
+  let idx = 0;
+  const tick = () => {
+    const s = steps[idx++];
+    bar.style.width = `${s.p}%`;
+    status.textContent = s.msg;
+    if (idx < steps.length) {
+      setTimeout(tick, 440);
+    } else {
+      setTimeout(() => {
+        splash.classList.add('fade-out');
+        setTimeout(() => splash.remove(), 520);
+      }, 360);
+    }
+  };
+  setTimeout(tick, 220);
+})();
