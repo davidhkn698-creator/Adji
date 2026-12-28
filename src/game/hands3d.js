@@ -478,10 +478,19 @@ export class HandsController {
       const h = this.hands[p];
       if (!h.root.visible) continue;
 
-      const lerpSpeed = this.active[p] ? 13.5 : 4.2;
-      h.root.position.lerp(this.activeTarget[p], Math.min(1, dt * lerpSpeed));
-      this.currentCurl[p] +=
-        (this.targetCurl[p] - this.currentCurl[p]) * Math.min(1, dt * 12);
+      // Framerate-independent exponential smoothing (silky smooth at 30/60/90/120 Hz!)
+      const posFactor = 1 - Math.exp(-(this.active[p] ? 10.5 : 5.0) * dt);
+      const curlFactor = 1 - Math.exp(-9.5 * dt);
+
+      const prevX = h.root.position.x;
+      h.root.position.lerp(this.activeTarget[p], posFactor);
+      const vx = (h.root.position.x - prevX) / Math.max(dt, 0.001);
+
+      // Gentle organic wrist bank following lateral movement
+      const targetBank = Math.max(-0.18, Math.min(0.18, -vx * 0.018));
+      h.root.rotation.z += (targetBank - h.root.rotation.z) * (1 - Math.exp(-8 * dt));
+
+      this.currentCurl[p] += (this.targetCurl[p] - this.currentCurl[p]) * curlFactor;
       h.setCurl(this.currentCurl[p]);
 
       if (!this.active[p] && h.root.position.distanceTo(this.getRestPos(p)) < 0.28) {

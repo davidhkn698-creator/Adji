@@ -989,33 +989,16 @@ export class AdjiScene3D {
     this.hands.moveTo(player, originPos, 1.0);
     await new Promise((r) => setTimeout(r, 120));
 
-    // Immediately pull ALL seeds cleanly into the palm (pit is now visually 100% empty!)
+    // Immediately pull ALL seeds cleanly into the palm (synced per-frame in animate(), zero jitter!)
     const heldInHand = new Set(carried);
-    const updateHeldSeeds = (handWorldPos) => {
-      let i = 0;
-      for (const m of heldInHand) {
-        const a = (i / Math.max(1, heldInHand.size)) * Math.PI * 2;
-        const r = Math.min(0.18, 0.06 + (i % 3) * 0.05);
-        m.position.set(
-          handWorldPos.x + Math.cos(a) * r,
-          handWorldPos.y - 0.16 + (Math.floor(i / 4) * 0.06),
-          handWorldPos.z + Math.sin(a) * r
-        );
-        i++;
-      }
-    };
-    const carryFollowInterval = setInterval(() => {
-      if (this.hands && this.hands.hands[player]) {
-        updateHeldSeeds(this.hands.hands[player].root.position);
-      }
-    }, 16);
+    this.heldSeedsSync = { player, set: heldInHand };
 
     // Lift closed fist carrying ALL seeds together
     originPos.y = this.boardTopWorldY + 0.8;
     this.hands.moveTo(player, originPos, 0.96);
-    await new Promise((r) => setTimeout(r, 140));
+    await new Promise((r) => setTimeout(r, 150));
 
-    // 2. Hand moves over each pit along sim.path dropping seeds one by one FROM THE HAND
+    // 2. Hand glides over each pit along sim.path dropping seeds one by one FROM THE HAND
     const totalSowTime = carried.length * stepDelay + flightDur;
     await new Promise((resolve) => {
       carried.forEach((mesh, idx) => {
@@ -1041,7 +1024,7 @@ export class AdjiScene3D {
       });
 
       setTimeout(() => {
-        clearInterval(carryFollowInterval);
+        this.heldSeedsSync = null;
         resolve();
       }, (totalSowTime + 0.14) * 1000);
     });
@@ -1516,6 +1499,22 @@ export class AdjiScene3D {
     // Update articulated 3D hands
     if (this.hands) {
       this.hands.update(dt);
+      // Lock any seeds currently carried directly inside the palm (exact frame sync, zero stutter!)
+      if (this.heldSeedsSync && this.hands.hands[this.heldSeedsSync.player]) {
+        const hp = this.hands.hands[this.heldSeedsSync.player].root.position;
+        let i = 0;
+        const count = Math.max(1, this.heldSeedsSync.set.size);
+        for (const m of this.heldSeedsSync.set) {
+          const a = (i / count) * Math.PI * 2;
+          const r = Math.min(0.18, 0.06 + (i % 3) * 0.05);
+          m.position.set(
+            hp.x + Math.cos(a) * r,
+            hp.y - 0.16 + Math.floor(i / 4) * 0.06,
+            hp.z + Math.sin(a) * r
+          );
+          i++;
+        }
+      }
     }
 
     // Animate living thematic props (floating pirogue, swaying palms)
