@@ -65,6 +65,8 @@ const p0Card = document.getElementById('score-card-p0');
 const p1Card = document.getElementById('score-card-p1');
 const turnTextEl = document.getElementById('turn-text');
 const btnUndo = document.getElementById('btn-undo');
+const pauseOverlay = document.getElementById('pause-overlay');
+const btnResumeSaved = document.getElementById('btn-resume-saved');
 
 // Create 12 reusable DOM badges for projected pit seed counters
 const badgeEls = [];
@@ -90,6 +92,8 @@ let activeBoard = BOARDS[0];
 let state = createInitialState();
 let historyStack = [];
 let busy = false;
+let isPaused = false;
+let hasActiveMatch = false;
 let toastTimer = null;
 
 function levelLabel(level) {
@@ -443,6 +447,10 @@ async function startNewGame() {
   state = createInitialState();
   historyStack = [];
   busy = true;
+  isPaused = false;
+  hasActiveMatch = true;
+  btnResumeSaved?.classList.add('hidden');
+  pauseOverlay?.classList.add('hidden');
   scene3D.syncState(state);
   menuOverlay.classList.add('hidden');
   victoryOverlay.classList.add('hidden');
@@ -550,15 +558,23 @@ async function executeMove(pitIndex) {
   updateHUD();
 
   if (state.gameOver) {
+    hasActiveMatch = false;
+    isPaused = false;
+    btnResumeSaved?.classList.add('hidden');
     handleGameOver();
     return;
   }
 
-  // Trigger AI turn smoothly
-  if (gameMode === 'ai' && state.turn === 1) {
+  // Trigger AI turn smoothly (unless game is paused)
+  if (gameMode === 'ai' && state.turn === 1 && !isPaused) {
     busy = true;
     updateHUD();
     setTimeout(async () => {
+      if (isPaused || state.gameOver) {
+        busy = false;
+        updateHUD();
+        return;
+      }
       const aiPit = chooseAIMove(state, aiLevel);
       if (aiPit === null) {
         busy = false;
@@ -817,11 +833,65 @@ document.getElementById('btn-restart-mini').addEventListener('click', () => {
   startNewGame();
 });
 
+function openPauseMenu() {
+  if (state.gameOver || !hasActiveMatch) return;
+  audio.playTap();
+  isPaused = true;
+  document.getElementById('pause-p0-name').textContent = gameMode === 'ai' ? 'Vous' : 'Joueur 1';
+  document.getElementById('pause-p1-name').textContent =
+    gameMode === 'ai' ? levelLabel(aiLevel) : gameMode === 'online' ? 'Adversaire' : 'Joueur 2';
+  document.getElementById('pause-p0-score').textContent = state.stores[0];
+  document.getElementById('pause-p1-score').textContent = state.stores[1];
+  pauseOverlay?.classList.remove('hidden');
+  scene3D.setTurnContext(state.turn, [], false, false);
+}
+
+function resumeMatch() {
+  if (!hasActiveMatch || state.gameOver) return;
+  audio.playTap();
+  isPaused = false;
+  pauseOverlay?.classList.add('hidden');
+  menuOverlay.classList.add('hidden');
+  hud.classList.remove('hidden');
+  scene3D.syncState(state);
+  updateHUD();
+  if (gameMode === 'ai' && state.turn === 1 && !busy) {
+    setTimeout(async () => {
+      if (isPaused || state.gameOver || state.turn !== 1) return;
+      const aiPit = chooseAIMove(state, aiLevel);
+      if (aiPit !== null) await executeMove(aiPit);
+    }, 420);
+  }
+}
+
+document.getElementById('btn-pause')?.addEventListener('click', openPauseMenu);
+document.getElementById('btn-resume')?.addEventListener('click', resumeMatch);
+btnResumeSaved?.addEventListener('click', resumeMatch);
+
+document.getElementById('btn-pause-restart')?.addEventListener('click', () => {
+  pauseOverlay?.classList.add('hidden');
+  isPaused = false;
+  startNewGame();
+});
+
+document.getElementById('btn-pause-menu')?.addEventListener('click', () => {
+  audio.playTap();
+  isPaused = true;
+  pauseOverlay?.classList.add('hidden');
+  hud.classList.add('hidden');
+  menuOverlay.classList.remove('hidden');
+  btnResumeSaved?.classList.toggle('hidden', !hasActiveMatch || state.gameOver);
+  scene3D.setTurnContext(0, [], false);
+});
+
 document.getElementById('btn-menu').addEventListener('click', () => {
   audio.playTap();
+  if (hasActiveMatch && !state.gameOver) isPaused = true;
   hud.classList.add('hidden');
   victoryOverlay.classList.add('hidden');
+  pauseOverlay?.classList.add('hidden');
   menuOverlay.classList.remove('hidden');
+  btnResumeSaved?.classList.toggle('hidden', !hasActiveMatch || state.gameOver);
   scene3D.setTurnContext(0, [], false);
 });
 
