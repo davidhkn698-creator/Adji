@@ -1125,3 +1125,57 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   });
 }
+
+// Proactive PWA Install / Download Prompt on Chrome & Android
+(function setupInstallPrompt() {
+  const banner = document.getElementById('install-banner');
+  const btnInstall = document.getElementById('btn-install-app');
+  const btnClose = document.getElementById('btn-install-close');
+  if (!banner || !btnInstall || !btnClose) return;
+
+  const isStandalone =
+    window.matchMedia('(display-mode: standalone)').matches ||
+    window.navigator.standalone === true;
+  if (isStandalone) return;
+
+  let deferredPrompt = null;
+  let dismissed = false;
+
+  const tryShowBanner = () => {
+    if (deferredPrompt && !dismissed && !isStandalone) {
+      banner.classList.remove('hidden');
+    }
+  };
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    // Wait briefly so the splash screen finishes cleanly before proposing install
+    setTimeout(tryShowBanner, 2200);
+  });
+
+  btnInstall.addEventListener('click', async () => {
+    audio.playTap();
+    if (!deferredPrompt) return;
+    banner.classList.add('hidden');
+    deferredPrompt.prompt();
+    try {
+      const choice = await deferredPrompt.userChoice;
+      if (choice.outcome === 'accepted') {
+        showCombo('INSTALLATION', 'ADJI est ajouté à votre écran !');
+      }
+    } catch {}
+    deferredPrompt = null;
+  });
+
+  btnClose.addEventListener('click', () => {
+    dismissed = true;
+    banner.classList.add('hidden');
+  });
+
+  window.addEventListener('appinstalled', () => {
+    deferredPrompt = null;
+    banner.classList.add('hidden');
+    showCombo('BIENVENUE !', 'ADJI est maintenant jouable hors connexion');
+  });
+})();
