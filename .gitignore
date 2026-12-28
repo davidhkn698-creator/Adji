@@ -1,5 +1,7 @@
 node_modules/
 dist/
 backup_v1/
+promo/
+adji-pub.mp4
 .DS_Store
 *.log

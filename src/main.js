@@ -630,13 +630,38 @@ const onlineRoom = new OnlineRoom({
   },
 });
 
+function updateOnlineAvailability() {
+  const isOnline = navigator.onLine;
+  btnCreateRoom.disabled = !isOnline;
+  btnJoinRoom.disabled = !isOnline;
+  if (!isOnline) {
+    onlineStatusEl.textContent = '📡 Hors connexion — Le mode En ligne nécessite Internet. Jouez en Solo ou 2 Joueurs local !';
+  } else if (!onlineConnected && !onlineRoom.roomCode) {
+    onlineStatusEl.textContent = 'Créez un salon ou entrez le code d’un ami.';
+  }
+}
+
+window.addEventListener('online', updateOnlineAvailability);
+window.addEventListener('offline', updateOnlineAvailability);
+updateOnlineAvailability();
+
 btnCreateRoom.addEventListener('click', () => {
   audio.playTap();
+  if (!navigator.onLine) {
+    updateOnlineAvailability();
+    showCombo('HORS CONNEXION', 'Internet requis pour le mode En ligne');
+    return;
+  }
   onlineRoom.createRoom();
 });
 
 btnJoinRoom.addEventListener('click', () => {
   audio.playTap();
+  if (!navigator.onLine) {
+    updateOnlineAvailability();
+    showCombo('HORS CONNEXION', 'Internet requis pour le mode En ligne');
+    return;
+  }
   onlineRoom.joinRoom(inputRoomCode.value);
 });
 
@@ -1093,3 +1118,10 @@ document.getElementById('btn-hand-femme')?.addEventListener('click', () => {
   };
   setTimeout(tick, 220);
 })();
+
+// Register Offline Service Worker so Solo & 2 Joueurs work without Internet
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}
