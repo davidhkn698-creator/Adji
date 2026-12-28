@@ -1,8 +1,10 @@
 {
+  "id": "/",
   "name": "Adji Bénin",
   "short_name": "Adji",
-  "description": "Le jeu traditionnel royal du Bénin.",
+  "description": "Le jeu traditionnel royal du Bénin — jouable hors connexion.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#1e130c",
   "theme_color": "#1e130c",
@@ -10,8 +12,9 @@
   "icons": [
     {
       "src": "/adji-cover.jpg",
-      "sizes": "1024x576",
-      "type": "image/jpeg"
+      "sizes": "1280x720",
+      "type": "image/jpeg",
+      "purpose": "any"
     }
   ]
 }

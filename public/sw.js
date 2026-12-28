@@ -1,10 +1,10 @@
 /**
- * Service Worker for ADJI (Offline-first PWA)
- * Caches the entire game shell, assets, images, and built JS/CSS so
- * Solo (IA) & 2 Joueurs Local work 100% offline.
- * Online P2P multiplayer (PeerJS) naturally bypasses the cache.
+ * Service Worker for ADJI (100% Offline-First Installable PWA)
+ * Pre-caches index.html, manifest, images, AND every Vite-built JS/CSS bundle
+ * (injected automatically by vite.config.js at build time) so launching the
+ * installed app on Android works completely offline from the very first launch!
  */
-const CACHE_NAME = 'adji-offline-v1';
+const CACHE_NAME = 'adji-offline-dev';
 
 const CORE_ASSETS = [
   '/',
@@ -12,13 +12,22 @@ const CORE_ASSETS = [
   '/manifest.json',
   '/adji-cover.jpg',
   '/benin-flag.png',
+/* __INJECT_ASSETS__ */
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(CORE_ASSETS))
+      .then((cache) =>
+        Promise.all(
+          CORE_ASSETS.map((url) =>
+            cache.add(url).catch(() => {
+              // Ignore individual missing dev asset so install never aborts
+            })
+          )
+        )
+      )
       .then(() => self.skipWaiting())
   );
 });
@@ -40,40 +49,35 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
-
-  // Only handle GET requests
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
 
-  // Never intercept PeerJS / WebRTC signaling or non-http requests
-  if (
-    url.protocol !== 'http:' && url.protocol !== 'https:'
-  ) {
-    return;
-  }
-  if (
-    url.hostname.includes('peerjs') ||
-    url.hostname.includes('0.peerjs.com')
-  ) {
+  // Never intercept PeerJS / WebRTC online multiplayer signaling
+  if (url.hostname.includes('peerjs') || url.hostname.includes('0.peerjs.com')) {
     return;
   }
 
-  // Navigation requests (index.html): network first, fallback to cached shell
+  // App launch / navigation: serve cached shell instantly when offline
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy));
-          return res;
-        })
-        .catch(() => caches.match('/index.html').then((r) => r || caches.match('/')))
+      caches.match('/index.html', { ignoreSearch: true }).then((cached) => {
+        const net = fetch(req)
+          .then((res) => {
+            if (res && res.ok) {
+              const copy = res.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy));
+            }
+            return res;
+          })
+          .catch(() => cached || caches.match('/'));
+        return navigator.onLine ? net : cached || net;
+      })
     );
     return;
   }
 
-  // Same-origin assets (JS, CSS, images) & Google Fonts: cache first, then network & store
   const isSameOrigin = url.origin === self.location.origin;
   const isFont =
     url.hostname.includes('fonts.googleapis.com') ||
@@ -81,9 +85,9 @@ self.addEventListener('fetch', (event) => {
 
   if (isSameOrigin || isFont) {
     event.respondWith(
-      caches.match(req).then((cached) => {
+      caches.match(req, { ignoreSearch: true }).then((cached) => {
         if (cached) {
-          // Refresh in background silently when online
+          // Silently update in background when online
           fetch(req)
             .then((fresh) => {
               if (fresh && fresh.ok) {
@@ -103,7 +107,7 @@ self.addEventListener('fetch', (event) => {
           })
           .catch(() => {
             if (req.destination === 'document') return caches.match('/index.html');
-            return undefined;
+            return new Response('', { status: 503, statusText: 'Offline' });
           });
       })
     );

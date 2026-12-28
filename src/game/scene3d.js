@@ -80,9 +80,9 @@ export class AdjiScene3D {
     this.controls.dampingFactor = 0.07;
     this.controls.enablePan = false;
     this.controls.minDistance = 7.5;
-    this.controls.maxDistance = 30;
+    this.controls.maxDistance = 38;
     this.controls.maxPolarAngle = Math.PI * 0.48;
-    this.controls.minPolarAngle = 0.18;
+    this.controls.minPolarAngle = 0.0;
     this.controls.target.set(0, 0.35, 0);
     this.controls.addEventListener('start', () => {
       this.isLerpingCam = false;
@@ -1182,7 +1182,19 @@ export class AdjiScene3D {
     let dist = isPortrait ? 19.5 : 13.8;
     if (aspect < 0.55) dist = 22.8;
 
-    if (mode === 'phone') {
+    if (mode === 'parallel') {
+      // Perfectly flat, perpendicular view: board plane is 100% parallel to the screen
+      // Auto-fits the full board width & height on EVERY PC, tablet & phone screen!
+      const vFovRad = THREE.MathUtils.degToRad(this.camera.fov);
+      const hFovRad = 2 * Math.atan(Math.tan(vFovRad / 2) * aspect);
+      const padW = BOARD_LEN * 1.12;
+      const padH = BOARD_WID * 1.38;
+      const distForWidth = padW / (2 * Math.tan(hFovRad / 2));
+      const distForHeight = padH / (2 * Math.tan(vFovRad / 2));
+      const exactY = Math.max(distForWidth, distForHeight) + this.boardTopWorldY;
+      // Tiny positive Z offset keeps the board strictly oriented with player row at bottom
+      this.targetCamPos.set(0, exactY, 0.001);
+    } else if (mode === 'phone') {
       // Zoomed & tightly centered view tailored for phones (easy big taps!)
       const zDist = isPortrait ? 12.8 : 9.4;
       this.targetCamPos.set(0, zDist * 0.92, zDist * 0.42);
@@ -1230,9 +1242,10 @@ export class AdjiScene3D {
   }
 
   toggleCameraMode() {
-    const order = ['tactical', 'phone', 'top', 'cinema'];
+    const order = ['tactical', 'parallel', 'phone', 'top', 'cinema'];
     const labels = {
       tactical: 'Vue Classique',
+      parallel: 'Vue Parallèle',
       phone: 'Zoom Mobile',
       top: 'Vue du Dessus',
       cinema: 'Vue Cinéma',
