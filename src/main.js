@@ -499,7 +499,6 @@ const scene3D = new AdjiScene3D(canvas, {
   },
   onCaptureBurst: (count, player) => {
     audio.playCapture(count);
-    haptic(count >= 4 ? [28, 22, 42] : [20, 18, 24]);
     const label =
       count >= 7
         ? 'RAFLE ROYALE !'

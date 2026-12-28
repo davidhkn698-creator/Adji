@@ -117,7 +117,6 @@ export class AdjiScene3D {
     this.shockwaves = [];
     this.previewArcGroup = new THREE.Group();
     this.scene.add(this.previewArcGroup);
-    this.shakeIntensity = 0;
 
     // Setup PMREM environment map for realistic glossy reflections
     const pmrem = new THREE.PMREMGenerator(this.renderer);
@@ -1031,7 +1030,6 @@ export class AdjiScene3D {
 
     // 3. Animate captured seeds flying in golden arcs into player's grenier!
     if (sim.capturedCount > 0) {
-      this.shakeIntensity = sim.capturedCount >= 4 ? 0.18 : 0.08;
       this.callbacks.onCaptureBurst?.(sim.capturedCount, player);
 
       const capFlight = 0.38;
@@ -1411,17 +1409,8 @@ export class AdjiScene3D {
         }
       }
 
-      // Subtle micro screen shake on big captures
-      if (this.shakeIntensity > 0.002) {
-        this.controls.target.set(
-          (Math.random() - 0.5) * this.shakeIntensity,
-          0.35 + (Math.random() - 0.5) * this.shakeIntensity * 0.5,
-          (Math.random() - 0.5) * this.shakeIntensity
-        );
-        this.shakeIntensity *= Math.pow(0.06, dt);
-      } else {
-        this.controls.target.lerp(new THREE.Vector3(0, 0.35, 0), dt * 8);
-      }
+      // Keep camera target smoothly centered (no board shake on capture/win)
+      this.controls.target.lerp(new THREE.Vector3(0, 0.35, 0), dt * 8);
     }
 
     this.controls.update();
