@@ -74,12 +74,18 @@ const pauseOverlay = document.getElementById('pause-overlay');
 const btnResumeSaved = document.getElementById('btn-resume-saved');
 
 let chronoInterval = null;
+let chronoFastInterval = null;
 let chronoSeconds = 15;
+let chronoAlt = false;
 
 function stopChrono() {
   if (chronoInterval) {
     clearInterval(chronoInterval);
     chronoInterval = null;
+  }
+  if (chronoFastInterval) {
+    clearInterval(chronoFastInterval);
+    chronoFastInterval = null;
   }
   if (turnTimerEl) {
     turnTimerEl.classList.add('hidden');
@@ -90,30 +96,57 @@ function stopChrono() {
 function startChronoIfNeeded() {
   stopChrono();
   if (gameMode !== 'chrono' || state.gameOver || isPaused || busy) return;
-  if (state.turn !== 0) return;
 
   chronoSeconds = 15;
+  chronoAlt = false;
   if (turnTimerEl) {
-    turnTimerEl.textContent = `${chronoSeconds}s`;
+    turnTimerEl.textContent = `⏱ ${chronoSeconds}s`;
     turnTimerEl.classList.remove('hidden', 'urgent');
   }
+  audio.playClockTick(false, chronoAlt);
+
   chronoInterval = setInterval(() => {
     if (isPaused || state.gameOver || busy || gameMode !== 'chrono') {
       stopChrono();
       return;
     }
     chronoSeconds--;
+    chronoAlt = !chronoAlt;
+    const isUrgent = chronoSeconds <= 5 && chronoSeconds > 0;
     if (turnTimerEl) {
-      turnTimerEl.textContent = `${chronoSeconds}s`;
-      turnTimerEl.classList.toggle('urgent', chronoSeconds <= 5);
+      turnTimerEl.textContent = `⏱ ${Math.max(0, chronoSeconds)}s`;
+      turnTimerEl.classList.toggle('urgent', isUrgent);
     }
+    if (isUrgent) {
+      audio.playClockTick(true, chronoAlt);
+      if (!chronoFastInterval) {
+        // Accelerated extra mid-second tic-tac during final 5 seconds!
+        chronoFastInterval = setInterval(() => {
+          if (isPaused || state.gameOver || busy || chronoSeconds <= 0 || chronoSeconds > 5) {
+            clearInterval(chronoFastInterval);
+            chronoFastInterval = null;
+            return;
+          }
+          setTimeout(() => {
+            if (!isPaused && !state.gameOver && !busy && chronoSeconds > 0 && chronoSeconds <= 5) {
+              audio.playClockTick(true, !chronoAlt);
+            }
+          }, 260);
+        }, 1000);
+      }
+    } else if (chronoSeconds > 5) {
+      audio.playClockTick(false, chronoAlt);
+    }
+
     if (chronoSeconds <= 0) {
       stopChrono();
-      const legal = getLegalMoves(state, state.turn);
-      if (legal.length > 0) {
-        const autoPit = legal[Math.floor(Math.random() * legal.length)];
-        showCombo('TEMPS ÉCOULÉ !', 'Coup joué automatiquement');
-        executeMove(autoPit);
+      if (state.turn === 0) {
+        const legal = getLegalMoves(state, state.turn);
+        if (legal.length > 0) {
+          const autoPit = legal[Math.floor(Math.random() * legal.length)];
+          showCombo('TEMPS ÉCOULÉ !', 'Coup joué automatiquement');
+          executeMove(autoPit);
+        }
       }
     }
   }, 1000);
@@ -213,7 +246,7 @@ function renderShopUI() {
 
   catalog.forEach((entry) => {
     const card = document.createElement('div');
-    card.className = `prog-card ${entry.owned ? 'done' : ''}`;
+    card.className = `shop-card ${entry.owned ? 'owned' : ''}`;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `shop-buy-btn ${entry.owned ? 'owned' : ''}`;
@@ -243,11 +276,9 @@ function renderShopUI() {
         showCombo('ACHETÉ !', `${entry.title} équipé !`);
       });
     }
-    card.innerHTML = `<div class="prog-icon">${entry.icon}</div>
-      <div class="prog-body">
-        <div class="prog-title">${entry.title}</div>
-        <div class="prog-desc">${entry.desc}</div>
-      </div>`;
+    card.innerHTML = `<div class="shop-big-icon">${entry.icon}</div>
+      <div class="shop-card-title">${entry.title}</div>
+      <div class="shop-card-sub">${entry.type === 'board' ? 'Plateau royal' : 'Main 3D'}</div>`;
     card.appendChild(btn);
     list.appendChild(card);
   });

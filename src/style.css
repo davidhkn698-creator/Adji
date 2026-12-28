@@ -2027,3 +2027,67 @@ body,
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+/* Prominent Chrono countdown timer & Large-Icon Boutique Grid */
+.turn-timer {
+  padding: 4px 12px;
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  box-shadow: 0 0 14px rgba(234, 179, 56, 0.38);
+}
+
+.turn-timer.urgent {
+  transform: scale(1.12);
+  box-shadow: 0 0 22px rgba(255, 82, 82, 0.85);
+}
+
+.shop-list {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 9px;
+  max-height: 310px;
+}
+
+.shop-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 5px;
+  padding: 13px 8px 11px;
+  border-radius: 15px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02));
+  border: 1px solid rgba(234, 179, 56, 0.28);
+}
+
+.shop-card.owned {
+  border-color: rgba(74, 222, 128, 0.55);
+  background: rgba(0, 135, 81, 0.14);
+}
+
+.shop-big-icon {
+  font-size: 40px;
+  line-height: 1.05;
+  filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.45));
+  margin-bottom: 2px;
+}
+
+.shop-card-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--cream);
+  line-height: 1.2;
+}
+
+.shop-card-sub {
+  font-size: 10px;
+  color: var(--gold);
+  font-weight: 600;
+  margin-bottom: 3px;
+}
+
+.shop-card .shop-buy-btn {
+  width: 100%;
+  padding: 7px 8px;
+  font-size: 11px;
+}

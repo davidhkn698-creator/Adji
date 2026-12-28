@@ -285,6 +285,29 @@ class AdjiAudio {
   }
 
   /**
+   * Wooden clock tick-tock ("clic clac") for Chrono mode.
+   * When urgent (<= 5s left), higher & sharper tone.
+   */
+  playClockTick(urgent = false, alt = false) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = urgent ? 'square' : 'triangle';
+    const base = urgent ? (alt ? 980 : 1220) : alt ? 640 : 820;
+    osc.frequency.setValueAtTime(base, now);
+    osc.frequency.exponentialRampToValueAtTime(base * 0.48, now + 0.032);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(urgent ? 0.14 : 0.09, now + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.048);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.055);
+  }
+
+  /**
    * Subtle wooden tap for UI / hover
    */
   playTap() {

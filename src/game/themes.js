@@ -324,7 +324,7 @@ export const BOARDS = [
     brassMetal: 0.98,
     brassRough: 0.12,
     showFrieze: true,
-    shopPrice: 180,
+    shopPrice: 450,
   },
   {
     id: 'malachite',
@@ -338,7 +338,7 @@ export const BOARDS = [
     brassMetal: 0.94,
     brassRough: 0.18,
     showFrieze: true,
-    shopPrice: 140,
+    shopPrice: 350,
   },
   {
     id: 'cauris',
@@ -352,7 +352,7 @@ export const BOARDS = [
     brassMetal: 0.92,
     brassRough: 0.2,
     showFrieze: true,
-    shopPrice: 220,
+    shopPrice: 550,
   },
 ];
 
