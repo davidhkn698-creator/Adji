@@ -1,3 +1,4 @@
+import { inject } from '@vercel/analytics';
 import {
   createInitialState,
   cloneState,
@@ -18,6 +19,9 @@ import {
   saveProfile,
   getLevelInfo,
 } from './game/progression.js';
+
+// Enable Vercel Web Analytics for real-time visitor tracking
+try { inject(); } catch {}
 
 const STORAGE_KEY = 'adji_benin_3d_stats_v1';
 
@@ -64,9 +68,56 @@ const p1StatusEl = document.getElementById('p1-status');
 const p0Card = document.getElementById('score-card-p0');
 const p1Card = document.getElementById('score-card-p1');
 const turnTextEl = document.getElementById('turn-text');
+const turnTimerEl = document.getElementById('turn-timer');
 const btnUndo = document.getElementById('btn-undo');
 const pauseOverlay = document.getElementById('pause-overlay');
 const btnResumeSaved = document.getElementById('btn-resume-saved');
+
+let chronoInterval = null;
+let chronoSeconds = 15;
+
+function stopChrono() {
+  if (chronoInterval) {
+    clearInterval(chronoInterval);
+    chronoInterval = null;
+  }
+  if (turnTimerEl) {
+    turnTimerEl.classList.add('hidden');
+    turnTimerEl.classList.remove('urgent');
+  }
+}
+
+function startChronoIfNeeded() {
+  stopChrono();
+  if (gameMode !== 'chrono' || state.gameOver || isPaused || busy) return;
+  if (state.turn !== 0) return;
+
+  chronoSeconds = 15;
+  if (turnTimerEl) {
+    turnTimerEl.textContent = `${chronoSeconds}s`;
+    turnTimerEl.classList.remove('hidden', 'urgent');
+  }
+  chronoInterval = setInterval(() => {
+    if (isPaused || state.gameOver || busy || gameMode !== 'chrono') {
+      stopChrono();
+      return;
+    }
+    chronoSeconds--;
+    if (turnTimerEl) {
+      turnTimerEl.textContent = `${chronoSeconds}s`;
+      turnTimerEl.classList.toggle('urgent', chronoSeconds <= 5);
+    }
+    if (chronoSeconds <= 0) {
+      stopChrono();
+      const legal = getLegalMoves(state, state.turn);
+      if (legal.length > 0) {
+        const autoPit = legal[Math.floor(Math.random() * legal.length)];
+        showCombo('TEMPS ÉCOULÉ !', 'Coup joué automatiquement');
+        executeMove(autoPit);
+      }
+    }
+  }, 1000);
+}
 
 // Create 12 reusable DOM badges for projected pit seed counters
 const badgeEls = [];
@@ -112,7 +163,94 @@ function updateStatsUI() {
   if (statCoins) statCoins.textContent = stats.coins;
   if (hudCoins) hudCoins.textContent = stats.coins;
   if (headerCoins) headerCoins.textContent = stats.coins;
+  const shopCoins = document.getElementById('shop-coins-badge');
+  if (shopCoins) shopCoins.textContent = `${stats.coins} 🪙`;
   renderProfileUI();
+  renderShopUI();
+}
+
+function renderShopUI() {
+  const list = document.getElementById('shop-list');
+  if (!list) return;
+  list.innerHTML = '';
+
+  const ownedBoards = profile.ownedBoards || [];
+  const ownedItems = profile.ownedItems || [];
+
+  const catalog = [];
+  BOARDS.filter((b) => b.shopPrice).forEach((b) => {
+    catalog.push({
+      type: 'board',
+      id: b.id,
+      icon: b.icon,
+      title: `Plateau ${b.name}`,
+      desc: 'Nouveau bois précieux pour votre plateau d’Adji',
+      price: b.shopPrice,
+      owned: ownedBoards.includes(b.id),
+    });
+  });
+  [
+    ['bracelet', HAND_ITEMS.bracelets, 'Bracelet'],
+    ['ring', HAND_ITEMS.rings, 'Bague'],
+    ['sleeve', HAND_ITEMS.sleeves, 'Pagne'],
+    ['nail', HAND_ITEMS.nails, 'Vernis'],
+  ].forEach(([catKey, items, label]) => {
+    items.filter((i) => i.shopPrice).forEach((item) => {
+      const uid = `${catKey}_${item.id}`;
+      catalog.push({
+        type: 'item',
+        catKey,
+        id: item.id,
+        uid,
+        icon: catKey === 'ring' ? '💍' : catKey === 'bracelet' ? '📿' : catKey === 'sleeve' ? '👘' : '✨',
+        title: `${label} ${item.name}`,
+        desc: 'Décoration exclusive pour votre main 3D',
+        price: item.shopPrice,
+        owned: ownedItems.includes(uid),
+      });
+    });
+  });
+
+  catalog.forEach((entry) => {
+    const card = document.createElement('div');
+    card.className = `prog-card ${entry.owned ? 'done' : ''}`;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `shop-buy-btn ${entry.owned ? 'owned' : ''}`;
+    if (entry.owned) {
+      btn.textContent = '✓ Acheté';
+      btn.disabled = true;
+    } else {
+      btn.textContent = `${entry.price} 🪙`;
+      btn.disabled = stats.coins < entry.price;
+      btn.addEventListener('click', () => {
+        if (stats.coins < entry.price) return;
+        audio.playCapture(4);
+        stats.coins -= entry.price;
+        if (entry.type === 'board') {
+          profile.ownedBoards = [...(profile.ownedBoards || []), entry.id];
+          selectedBoardId = entry.id;
+          scene3D.applyBoardTheme(BOARDS.find((b) => b.id === entry.id));
+        } else {
+          profile.ownedItems = [...(profile.ownedItems || []), entry.uid];
+          profile.handCustom[entry.catKey] = entry.id;
+          applyHandCustomTo3D();
+        }
+        saveStats(stats);
+        saveProfile(profile);
+        syncChipUI();
+        updateStatsUI();
+        showCombo('ACHETÉ !', `${entry.title} équipé !`);
+      });
+    }
+    card.innerHTML = `<div class="prog-icon">${entry.icon}</div>
+      <div class="prog-body">
+        <div class="prog-title">${entry.title}</div>
+        <div class="prog-desc">${entry.desc}</div>
+      </div>`;
+    card.appendChild(btn);
+    list.appendChild(card);
+  });
 }
 
 function applyHandCustomTo3D() {
@@ -413,13 +551,15 @@ function updateHUD() {
   const isHumanInputAllowed =
     !state.gameOver &&
     !busy &&
+    !isPaused &&
     (gameMode === 'pvp' ||
-      (gameMode === 'ai' && state.turn === 0) ||
+      ((gameMode === 'ai' || gameMode === 'chrono') && state.turn === 0) ||
       (gameMode === 'online' && onlineConnected && state.turn === myPlayer));
   const legal = isHumanInputAllowed ? getLegalMoves(state, state.turn) : [];
   // Green/red capture hints & 3D arc ONLY enabled in Apprenti mode!
   const assistEnabled = gameMode === 'ai' && aiLevel === 'apprenti';
   scene3D.setTurnContext(state.turn, legal, isHumanInputAllowed, assistEnabled);
+  startChronoIfNeeded();
 }
 
 function applySelectedThemes() {
@@ -442,6 +582,7 @@ btnSkipIntro?.addEventListener('click', () => {
 async function startNewGame() {
   audio.ensureContext();
   audio.playTap();
+  audio.startMusic();
   applySelectedThemes();
 
   state = createInitialState();
@@ -483,7 +624,7 @@ function handleGameOver() {
   const wonByP0 = state.winner === 0;
   const isDraw = state.winner === 'draw';
 
-  if (gameMode === 'ai' || gameMode === 'online') {
+  if (gameMode === 'ai' || gameMode === 'online' || gameMode === 'chrono') {
     const myIdx = gameMode === 'online' && onlineRole === 'guest' ? 1 : 0;
     const iWon = state.winner === myIdx;
     const myMaxCap = state.maxCapture[myIdx];
@@ -493,7 +634,7 @@ function handleGameOver() {
       stats.wins += 1;
       stats.streak += 1;
       const winBonus =
-        gameMode === 'online' ? 120 : aiLevel === 'roi' ? 200 : aiLevel === 'ancien' ? 100 : 50;
+        gameMode === 'online' ? 120 : gameMode === 'chrono' ? 130 : aiLevel === 'roi' ? 200 : aiLevel === 'ancien' ? 100 : 50;
       stats.coins += winBonus + Math.min(stats.streak * 10, 50);
     } else if (!isDraw) {
       stats.streak = 0;
@@ -566,7 +707,7 @@ async function executeMove(pitIndex) {
   }
 
   // Trigger AI turn smoothly (unless game is paused)
-  if (gameMode === 'ai' && state.turn === 1 && !isPaused) {
+  if ((gameMode === 'ai' || gameMode === 'chrono') && state.turn === 1 && !isPaused) {
     busy = true;
     updateHUD();
     setTimeout(async () => {
@@ -798,6 +939,11 @@ BOARDS.forEach((b) => {
   btn.title = b.name;
   btn.addEventListener('click', () => {
     audio.playTap();
+    if (b.shopPrice && !(profile.ownedBoards || []).includes(b.id)) {
+      showCombo('BOUTIQUE', `Débloquez ${b.name} (${b.shopPrice} 🪙)`);
+      document.querySelector('.tab-btn[data-tab="shop"]')?.click();
+      return;
+    }
     selectedBoardId = b.id;
     syncChipUI();
     scene3D.applyBoardTheme(b);
@@ -1208,38 +1354,42 @@ if ('serviceWorker' in navigator) {
     window.navigator.standalone === true;
   if (isStandalone) return;
 
+  // Always show install reminder when NOT running as installed standalone app
   let deferredPrompt = null;
-  let dismissed = false;
 
-  const tryShowBanner = () => {
-    if (deferredPrompt && !dismissed && !isStandalone) {
-      banner.classList.remove('hidden');
-    }
+  const showBanner = () => {
+    if (!isStandalone) banner.classList.remove('hidden');
   };
+
+  setTimeout(showBanner, 1800);
 
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredPrompt = e;
-    // Wait briefly so the splash screen finishes cleanly before proposing install
-    setTimeout(tryShowBanner, 2200);
+    showBanner();
   });
 
   btnInstall.addEventListener('click', async () => {
     audio.playTap();
-    if (!deferredPrompt) return;
-    banner.classList.add('hidden');
-    deferredPrompt.prompt();
-    try {
-      const choice = await deferredPrompt.userChoice;
-      if (choice.outcome === 'accepted') {
-        showCombo('INSTALLATION', 'ADJI est ajouté à votre écran !');
-      }
-    } catch {}
-    deferredPrompt = null;
+    if (deferredPrompt) {
+      banner.classList.add('hidden');
+      deferredPrompt.prompt();
+      try {
+        const choice = await deferredPrompt.userChoice;
+        if (choice.outcome === 'accepted') {
+          showCombo('INSTALLATION', 'ADJI est ajouté à votre écran !');
+        }
+      } catch {}
+      deferredPrompt = null;
+      return;
+    }
+    showCombo(
+      'INSTALLER SUR CHROME',
+      'Appuyez sur ⋮ en haut → Installer l’application'
+    );
   });
 
   btnClose.addEventListener('click', () => {
-    dismissed = true;
     banner.classList.add('hidden');
   });
 

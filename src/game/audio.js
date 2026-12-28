@@ -11,6 +11,8 @@ class AdjiAudio {
     this.ctx = null;
     this.enabled = true;
     this.noiseBuffer = null;
+    this.bgmTimer = null;
+    this.bgmStep = 0;
   }
 
   ensureContext() {
@@ -40,6 +42,112 @@ class AdjiAudio {
 
   setEnabled(val) {
     this.enabled = val;
+    if (!val) {
+      this.stopMusic();
+    } else {
+      this.startMusic();
+    }
+  }
+
+  /**
+   * Gentle ancient Beninese traditional background music loop
+   * (West African pentatonic balafon + soft talking-drum / djembe pulse + subtle shekere)
+   */
+  startMusic() {
+    if (!this.enabled || this.bgmTimer) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    // Warm royal Dahomey pentatonic melody (D4, F4, G4, A4, C5, D5)
+    const melody = [
+      293.66, 0, 349.23, 392.0, 440.0, 0, 392.0, 349.23,
+      293.66, 0, 440.0, 0, 523.25, 440.0, 392.0, 0,
+      349.23, 0, 392.0, 440.0, 587.33, 0, 523.25, 440.0,
+      392.0, 349.23, 293.66, 0, 349.23, 0, 293.66, 0,
+    ];
+    const djembeHits = [1, 0, 0, 2, 0, 0, 1, 0, 2, 0, 1, 0, 0, 2, 0, 0];
+
+    const playStep = () => {
+      if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
+      const now = this.ctx.currentTime;
+      const idx = this.bgmStep % melody.length;
+      const note = melody[idx];
+
+      // Soft warm wooden balafon tone
+      if (note > 0) {
+        const osc = this.ctx.createOscillator();
+        const over = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(note, now);
+        over.type = 'triangle';
+        over.frequency.setValueAtTime(note * 2, now);
+        const og = this.ctx.createGain();
+        og.gain.setValueAtTime(0.012, now);
+        og.gain.exponentialRampToValueAtTime(0.0005, now + 0.16);
+
+        g.gain.setValueAtTime(0.0005, now);
+        g.gain.linearRampToValueAtTime(0.042, now + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0005, now + 0.44);
+
+        osc.connect(g);
+        over.connect(og);
+        og.connect(g);
+        g.connect(this.ctx.destination);
+        osc.start(now);
+        over.start(now);
+        osc.stop(now + 0.46);
+        over.stop(now + 0.18);
+      }
+
+      // Soft djembe / gong pulse underneath
+      const hit = djembeHits[idx % djembeHits.length];
+      if (hit > 0) {
+        const d = this.ctx.createOscillator();
+        const dg = this.ctx.createGain();
+        d.type = 'sine';
+        const fStart = hit === 1 ? 112 : 168;
+        const fEnd = hit === 1 ? 56 : 92;
+        d.frequency.setValueAtTime(fStart, now);
+        d.frequency.exponentialRampToValueAtTime(fEnd, now + 0.14);
+        dg.gain.setValueAtTime(0.0005, now);
+        dg.gain.linearRampToValueAtTime(hit === 1 ? 0.048 : 0.025, now + 0.008);
+        dg.gain.exponentialRampToValueAtTime(0.0005, now + 0.18);
+        d.connect(dg);
+        dg.connect(this.ctx.destination);
+        d.start(now);
+        d.stop(now + 0.2);
+      }
+
+      // Subtle dry shekere shaker every 2nd beat
+      if (this.noiseBuffer && idx % 2 === 1) {
+        const n = this.ctx.createBufferSource();
+        n.buffer = this.noiseBuffer;
+        const flt = this.ctx.createBiquadFilter();
+        flt.type = 'highpass';
+        flt.frequency.setValueAtTime(4200, now);
+        const ng = this.ctx.createGain();
+        ng.gain.setValueAtTime(0.012, now);
+        ng.gain.exponentialRampToValueAtTime(0.0005, now + 0.04);
+        n.connect(flt);
+        flt.connect(ng);
+        ng.connect(this.ctx.destination);
+        n.start(now);
+        n.stop(now + 0.045);
+      }
+
+      this.bgmStep++;
+    };
+
+    playStep();
+    this.bgmTimer = setInterval(playStep, 310);
+  }
+
+  stopMusic() {
+    if (this.bgmTimer) {
+      clearInterval(this.bgmTimer);
+      this.bgmTimer = null;
+    }
   }
 
   /**

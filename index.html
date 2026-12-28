@@ -173,6 +173,7 @@
         <div class="turn-banner" id="turn-banner">
           <span class="turn-dot"></span>
           <span id="turn-text">À vous de jouer</span>
+          <span class="turn-timer hidden" id="turn-timer">15s</span>
           <span class="turn-goal">Objectif : 25</span>
         </div>
 
@@ -261,6 +262,11 @@
                     <span class="mode-title">En ligne</span>
                     <span class="mode-desc">Duel P2P</span>
                   </button>
+                  <button class="mode-btn" data-mode="chrono" data-level="ancien" type="button">
+                    <span class="mode-icon">⏱️</span>
+                    <span class="mode-title">Chrono</span>
+                    <span class="mode-desc">15s / tour</span>
+                  </button>
                 </div>
 
                 <div id="online-panel" class="online-panel hidden">
@@ -319,7 +325,18 @@
               </div>
             </section>
 
-            <!-- PAGE 4: PROFIL (Clean Sub-pages, Zero Clipping!) -->
+            <!-- PAGE 4: BOUTIQUE (Spend earned gold coins!) -->
+            <section class="tab-pane" data-pane="shop">
+              <div class="page-card profil-page-card">
+                <div class="picker-row">
+                  <span class="section-label">Boutique Royale (Pièces d’or)</span>
+                  <span class="rank-badge" id="shop-coins-badge">100 🪙</span>
+                </div>
+                <div class="scroll-list shop-list" id="shop-list"></div>
+              </div>
+            </section>
+
+            <!-- PAGE 5: PROFIL (Clean Sub-pages, Zero Clipping!) -->
             <section class="tab-pane" data-pane="stats">
               <div class="page-card profil-page-card">
                 <div class="profil-header-box">
@@ -416,6 +433,14 @@
                 <circle cx="16.5" cy="14" r="1.4" fill="currentColor" />
               </svg>
               <span>Plateaux</span>
+            </button>
+            <button class="tab-btn" data-tab="shop" type="button" role="tab">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <path d="M16 10a4 4 0 0 1-8 0" />
+              </svg>
+              <span>Boutique</span>
             </button>
             <button class="tab-btn" data-tab="stats" type="button" role="tab">
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

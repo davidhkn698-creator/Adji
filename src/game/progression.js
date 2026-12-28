@@ -142,24 +142,28 @@ export const HAND_ITEMS = {
     { id: 'earth', name: 'Terre cuite', colors: [0xc46d3d, 0xe8c982, 0x6e3b1e], metal: 0xb87333, reqText: '1 partie jouée', unlock: (p) => p.played >= 1 },
     { id: 'brass', name: 'Laiton royal', colors: [0xe6b43e, 0xd49a2a, 0xf7d872], metal: 0xf0c44d, reqText: '1 victoire', unlock: (p) => p.wins >= 1 },
     { id: 'gold', name: 'Or d’Abomey', colors: [0xffdf6b, 0xffb703, 0xffffff], metal: 0xffd24a, reqText: 'Battre l’Ancien', unlock: (p) => p.winsAncien >= 1 },
+    { id: 'shop_cowrie', name: 'Perles Cauris', colors: [0xf5ebd6, 0xd9a841, 0xffffff], metal: 0xf5d06c, reqText: 'Boutique 90 🪙', shopPrice: 90, unlock: (p) => (p.ownedItems || []).includes('bracelet_shop_cowrie') },
   ],
   rings: [
     { id: 'none', name: 'Aucune', color: null, reqText: 'Débloqué', unlock: () => true },
     { id: 'bronze', name: 'Bague bronze', color: 0xc98a3c, reqText: '1 victoire', unlock: (p) => p.wins >= 1 },
     { id: 'gold_royal', name: 'Chevalière or', color: 0xffd24a, reqText: 'Rafle 4+ graines', unlock: (p) => p.bestCapture >= 4 },
     { id: 'emerald', name: 'Émeraude Bénin', color: 0x10b981, reqText: 'Battre le Roi', unlock: (p) => p.winsRoi >= 1 },
+    { id: 'shop_ruby', name: 'Rubis Dahomey', color: 0xe11d48, reqText: 'Boutique 120 🪙', shopPrice: 120, unlock: (p) => (p.ownedItems || []).includes('ring_shop_ruby') },
   ],
   sleeves: [
     { id: 'green', name: 'Pagne Vert', color: 0x0d5c38, reqText: 'Débloqué', unlock: () => true },
     { id: 'crimson', name: 'Rouge Abomey', color: 0x8a1c19, reqText: '1 victoire', unlock: (p) => p.wins >= 1 },
     { id: 'indigo', name: 'Indigo Ancien', color: 0x1e3557, reqText: 'Niv. 2', unlock: (p) => getLevelInfo(p.xp).level >= 2 },
     { id: 'royal_gold', name: 'Or Impérial', color: 0xb8860b, reqText: '3 victoires', unlock: (p) => p.wins >= 3 },
+    { id: 'shop_kente', name: 'Pagne Kente', color: 0x7e22ce, reqText: 'Boutique 110 🪙', shopPrice: 110, unlock: (p) => (p.ownedItems || []).includes('sleeve_shop_kente') },
   ],
   nails: [
     { id: 'natural', name: 'Naturel', color: 0xecd2c2, reqText: 'Débloqué', unlock: () => true },
     { id: 'gold_tip', name: 'Doré royal', color: 0xf5d06c, reqText: '1 victoire', unlock: (p) => p.wins >= 1 },
     { id: 'ruby', name: 'Rouge Royal', color: 0xb91c1c, reqText: 'Rafle 4+ graines', unlock: (p) => p.bestCapture >= 4 },
     { id: 'emerald_n', name: 'Vert Bénin', color: 0x059669, reqText: 'Niv. 3', unlock: (p) => getLevelInfo(p.xp).level >= 3 },
+    { id: 'shop_gold', name: 'Or Brillant', color: 0xffd700, reqText: 'Boutique 80 🪙', shopPrice: 80, unlock: (p) => (p.ownedItems || []).includes('nail_shop_gold') },
   ],
 };
 
@@ -178,6 +182,8 @@ export function createDefaultProfile() {
     winsAncien: 0,
     winsRoi: 0,
     claimedChallenges: [],
+    ownedBoards: [],
+    ownedItems: [],
     handCustom: {
       gender: 'homme', // 'homme' | 'femme'
       bracelet: 'beads',

@@ -177,33 +177,73 @@ export function buildAllMapProps(scene) {
   const bancoTex = createClayBrickTexture('#b08b69', '#6e4526');
   const thatchTex = createThatchTexture();
 
-  // ── 1. PALAIS D'ABOMEY ──
+  // ── 1. PALAIS D'ABOMEY (Properly grounded columns + lintel beam + aligned thatched roof) ──
   const abomey = new THREE.Group();
+  const abomeyGroundY = -3.58;
+  const beamY = 4.6;
+  const pillarH = beamY - abomeyGroundY; // 8.18m solidly grounded to courtyard
   const clayMat = new THREE.MeshStandardMaterial({ map: abomeyClayTex, roughness: 0.9 });
   const thatchMat = new THREE.MeshStandardMaterial({ map: thatchTex, roughness: 0.96 });
-  // Royal earthen palace wall segments & pillars behind the board
+  const timberMat = new THREE.MeshStandardMaterial({ color: 0x452613, roughness: 0.85 });
+
+  // Royal earthen palace pillars grounded firmly on courtyard floor
   for (let i = -2; i <= 2; i++) {
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.78, 5.2, 12), clayMat);
-    col.position.set(i * 5.2, 2.0, -11.5);
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.82, pillarH, 14), clayMat);
+    col.position.set(i * 5.2, abomeyGroundY + pillarH * 0.5, -11.2);
     col.castShadow = true;
+    col.receiveShadow = true;
     abomey.add(col);
+    // Timber capital block supporting the roof beam squarely
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.28, 1.55), timberMat);
+    cap.position.set(i * 5.2, beamY - 0.14, -11.2);
+    abomey.add(cap);
   }
-  const wallBack = new THREE.Mesh(new THREE.BoxGeometry(26, 3.6, 0.9), clayMat);
-  wallBack.position.set(0, 1.2, -12.1);
+  const wallH = pillarH;
+  const wallBack = new THREE.Mesh(new THREE.BoxGeometry(24.8, wallH, 1.1), clayMat);
+  wallBack.position.set(0, abomeyGroundY + wallH * 0.5, -12.6);
+  wallBack.receiveShadow = true;
   abomey.add(wallBack);
-  // Dark royal palace doorway arch right in the center
+
+  // Dark royal palace doorway arch centered cleanly on back wall
   const doorArch = new THREE.Mesh(
-    new THREE.BoxGeometry(3.2, 2.6, 0.3),
-    new THREE.MeshStandardMaterial({ color: 0x241209, roughness: 0.95 })
+    new THREE.BoxGeometry(3.6, 4.8, 0.35),
+    new THREE.MeshStandardMaterial({ color: 0x1e0e06, roughness: 0.95 })
   );
-  doorArch.position.set(0, 0.7, -11.55);
+  doorArch.position.set(0, abomeyGroundY + 2.4, -12.02);
   abomey.add(doorArch);
-  // Sloped thatched royal overhang roof
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(16.5, 3.2, 4), thatchMat);
-  roof.rotation.y = Math.PI / 4;
-  roof.scale.set(1.2, 0.75, 0.45);
-  roof.position.set(0, 5.4, -11.4);
+
+  // Master horizontal timber lintel beam resting flush across all 5 pillars & back wall
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(25.2, 0.48, 2.5), timberMat);
+  lintel.position.set(0, beamY + 0.24, -11.9);
+  lintel.castShadow = true;
+  abomey.add(lintel);
+
+  // Perfectly aligned pitched thatched royal roof resting squarely on the lintel beam!
+  const roofShape = new THREE.Shape();
+  const roofHalfDepth = 4.2;
+  const roofPeakH = 3.85;
+  roofShape.moveTo(-roofHalfDepth, 0);
+  roofShape.lineTo(roofHalfDepth, 0);
+  roofShape.lineTo(0, roofPeakH);
+  roofShape.closePath();
+  const roofGeo = new THREE.ExtrudeGeometry(roofShape, {
+    depth: 27.6,
+    bevelEnabled: false,
+  });
+  roofGeo.rotateY(Math.PI / 2); // Extrude along X axis
+  roofGeo.translate(-13.8, 0, 0); // Center on X = 0
+  const roof = new THREE.Mesh(roofGeo, thatchMat);
+  roof.position.set(0, beamY + 0.42, -11.9); // Eaves sit firmly flush on the timber beam
+  roof.castShadow = true;
+  roof.receiveShadow = true;
   abomey.add(roof);
+
+  // Timber ridge beam along the roof peak
+  const ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 28.0, 10), timberMat);
+  ridge.rotation.z = Math.PI / 2;
+  ridge.position.set(0, beamY + 0.42 + roofPeakH, -11.9);
+  abomey.add(ridge);
+
   // Traditional djembe & carved calabash near the mat
   abomey.add(createDjembe(-9.6, -0.02, -3.4, 0.95));
   abomey.add(createCalabash(8.4, 0.05, 1.8, 0.95));
