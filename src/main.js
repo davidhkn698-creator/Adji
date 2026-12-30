@@ -215,6 +215,7 @@ let gameMode = 'ai'; // 'ai' | 'pvp' | 'online'
 let aiLevel = 'apprenti'; // 'apprenti' | 'ancien' | 'roi'
 let onlineRole = null; // 'host' (player 0) | 'guest' (player 1)
 let onlineConnected = false;
+let onlineMatchActive = false;
 let selectedMapId = 'abomey'; // map id or 'random'
 let selectedBoardId = 'iroko'; // board id or 'random'
 let activeMap = MAPS[0];
@@ -671,7 +672,20 @@ btnSkipIntro?.addEventListener('click', () => {
   scene3D.skipIntro();
 });
 
-async function startNewGame() {
+async function startNewGame({ forceNew = false } = {}) {
+  // A live online game survives menu visits and mode browsing. Starting from
+  // the menu returns to that game; only an explicit new online connection or
+  // a completed/forfeited match may create a fresh state.
+  if (!forceNew && onlineMatchActive && onlineConnected && hasActiveMatch && !state.gameOver) {
+    gameMode = 'online';
+    document.querySelectorAll('.mode-btn').forEach((button) => {
+      button.classList.toggle('active', button.dataset.mode === 'online');
+    });
+    onlinePanel.classList.remove('hidden');
+    resumeMatch();
+    return;
+  }
+
   scene3D.setLocalPerspectivePlayer(gameMode === 'online' && onlineRole === 'guest' ? 1 : 0);
   audio.ensureContext();
   audio.playTap();
@@ -683,6 +697,7 @@ async function startNewGame() {
   busy = true;
   isPaused = false;
   hasActiveMatch = true;
+  onlineMatchActive = gameMode === 'online' && onlineConnected;
   btnResumeSaved?.classList.add('hidden');
   pauseOverlay?.classList.add('hidden');
   scene3D.syncState(state);
@@ -792,6 +807,7 @@ async function executeMove(pitIndex) {
 
   if (state.gameOver) {
     hasActiveMatch = false;
+    onlineMatchActive = false;
     isPaused = false;
     btnResumeSaved?.classList.add('hidden');
     handleGameOver();
@@ -849,12 +865,13 @@ const onlineRoom = new OnlineRoom({
   onConnected: (role) => {
     onlineRole = role;
     onlineConnected = true;
+    onlineMatchActive = true;
     gameMode = 'online';
     onlineStatusEl.textContent = 'Adversaire connecté ! Lancement…';
     if (role === 'host') {
       onlineRoom.sendTheme(activeMap.id, activeBoard.id);
     }
-    startNewGame();
+    startNewGame({ forceNew: true });
   },
   onTheme: (mapId, boardId) => {
     if (!MAPS.some((map) => map.id === mapId) || !BOARDS.some((board) => board.id === boardId)) return;
@@ -864,18 +881,32 @@ const onlineRoom = new OnlineRoom({
     applySelectedThemes();
   },
   onMove: (pitIndex) => {
+    if (onlineMatchActive) gameMode = 'online';
     const localPlayer = onlineRole === 'guest' ? 1 : 0;
     if (busy || state.gameOver || state.turn === localPlayer) return;
     if (!getLegalMoves(state, state.turn).includes(pitIndex)) return;
     executeMove(pitIndex);
   },
   onRematch: () => {
-    if (gameMode !== 'online' || !onlineConnected) return;
-    startNewGame();
+    if (!onlineConnected || !onlineRole) return;
+    gameMode = 'online';
+    onlineMatchActive = true;
+    startNewGame({ forceNew: true });
   },
   onDisconnect: () => {
     onlineConnected = false;
-    showCombo('DÉCONNEXION', 'L’adversaire a quitté la partie');
+    if (onlineMatchActive && hasActiveMatch && !state.gameOver) {
+      state.gameOver = true;
+      state.winner = onlineRole === 'guest' ? 1 : 0;
+      hasActiveMatch = false;
+      onlineMatchActive = false;
+      isPaused = false;
+      btnResumeSaved?.classList.add('hidden');
+      scene3D.setTurnContext(state.turn, [], false, false);
+      showCombo('FORFAIT', 'L’adversaire a quitté le salon.');
+    } else {
+      showCombo('DÉCONNEXION', 'L’adversaire a quitté la partie');
+    }
   },
   onError: (msg) => {
     onlineStatusEl.textContent = msg;
@@ -1074,11 +1105,11 @@ document.getElementById('btn-play').addEventListener('click', startNewGame);
 document.getElementById('btn-play-quick')?.addEventListener('click', startNewGame);
 document.getElementById('btn-rematch').addEventListener('click', () => {
   if (gameMode === 'online' && onlineConnected) onlineRoom.sendRematch();
-  startNewGame();
+  startNewGame({ forceNew: true });
 });
 document.getElementById('btn-restart-mini').addEventListener('click', () => {
   if (gameMode === 'online' && onlineConnected) onlineRoom.sendRematch();
-  startNewGame();
+  startNewGame({ forceNew: true });
 });
 
 function openPauseMenu() {
@@ -1090,12 +1121,21 @@ function openPauseMenu() {
     gameMode === 'ai' ? levelLabel(aiLevel) : gameMode === 'online' ? 'Adversaire' : 'Joueur 2';
   document.getElementById('pause-p0-score').textContent = state.stores[0];
   document.getElementById('pause-p1-score').textContent = state.stores[1];
+  document.getElementById('btn-pause-restart').textContent =
+    gameMode === 'online' && onlineConnected ? '↩ Retour au duel' : '↻ Recommencer';
   pauseOverlay?.classList.remove('hidden');
   scene3D.setTurnContext(state.turn, [], false, false);
 }
 
 function resumeMatch() {
   if (!hasActiveMatch || state.gameOver) return;
+  if (onlineMatchActive && onlineConnected) {
+    gameMode = 'online';
+    document.querySelectorAll('.mode-btn').forEach((button) => {
+      button.classList.toggle('active', button.dataset.mode === 'online');
+    });
+    onlinePanel.classList.remove('hidden');
+  }
   audio.playTap();
   isPaused = false;
   pauseOverlay?.classList.add('hidden');
@@ -1117,9 +1157,13 @@ document.getElementById('btn-resume')?.addEventListener('click', resumeMatch);
 btnResumeSaved?.addEventListener('click', resumeMatch);
 
 document.getElementById('btn-pause-restart')?.addEventListener('click', () => {
+  if (onlineMatchActive && onlineConnected && hasActiveMatch && !state.gameOver) {
+    resumeMatch();
+    return;
+  }
   pauseOverlay?.classList.add('hidden');
   isPaused = false;
-  startNewGame();
+  startNewGame({ forceNew: true });
 });
 
 document.getElementById('btn-pause-menu')?.addEventListener('click', () => {
