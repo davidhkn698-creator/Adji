@@ -349,13 +349,32 @@ export class AdjiScene3D {
     flameCore.position.set(0, -0.02, 0);
     this.lampFlame.add(flameCore);
 
-    // Decorative royal gold coins (Cauris d'Or) stacked beside the board
-    const coinGeo = new THREE.CylinderGeometry(0.26, 0.26, 0.055, 24);
-    const coinMat = new THREE.MeshStandardMaterial({
-      color: 0xffd24a,
-      roughness: 0.2,
-      metalness: 0.94,
-    });
+    // Cowrie shells are the game currency, modeled after the pale shells in the reference.
+    const cauriMat = new THREE.MeshPhysicalMaterial({ color: 0xf2ead8, roughness: 0.27, clearcoat: 0.62, clearcoatRoughness: 0.19 });
+    const slitMat = new THREE.MeshStandardMaterial({ color: 0x463a2c, roughness: 0.8 });
+    const makeCauri = (scale = 1) => {
+      const shell = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.34, 20, 14), cauriMat);
+      body.scale.set(1.38, 0.72, 0.82);
+      body.castShadow = true;
+      shell.add(body);
+      const slit = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.34, 4, 8), slitMat);
+      slit.rotation.z = Math.PI / 2;
+      slit.position.set(0, 0.095, 0.2);
+      shell.add(slit);
+      for (let i = 0; i < 6; i++) {
+        const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.1, 5), cauriMat);
+        tooth.rotation.z = Math.PI;
+        tooth.position.set(-0.19 + i * 0.076, 0.09, 0.22);
+        shell.add(tooth);
+        const toothBottom = tooth.clone();
+        toothBottom.rotation.z = 0;
+        toothBottom.position.y = 0.01;
+        shell.add(toothBottom);
+      }
+      shell.scale.setScalar(scale);
+      return shell;
+    };
     const coinPositions = [
       [-6.8, 0.09, 2.35],
       [-6.8, 0.15, 2.35],
@@ -365,18 +384,15 @@ export class AdjiScene3D {
       [-6.45, 0.09, 2.05],
     ];
     for (const [cx, cy, cz] of coinPositions) {
-      const c = new THREE.Mesh(coinGeo, coinMat);
+      const c = makeCauri(0.9);
       c.position.set(cx, cy, cz);
-      c.castShadow = true;
-      c.receiveShadow = true;
+      c.rotation.y = (cx + cz) * 0.45;
+      c.rotation.z = (cx - cz) * 0.12;
       this.scene.add(c);
     }
 
-    // Animated royal coin for match-start toss
-    this.flipCoin = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.68, 0.68, 0.11, 28),
-      coinMat
-    );
+    // Animated cauri toss at the start of a match.
+    this.flipCoin = makeCauri(2.0);
     this.flipCoin.visible = false;
     this.flipCoin.castShadow = true;
     this.scene.add(this.flipCoin);

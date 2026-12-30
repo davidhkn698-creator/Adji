@@ -230,6 +230,28 @@ export const MAPS = [
     lampInt: 4.0,
     dustColor: 0xffdf99,
   },
+  {
+    id: 'kpassè',
+    name: 'Forêt sacrée de Kpassè',
+    icon: '🌳', shopPrice: 700,
+    bg: 0x10251b, fog: 0x193326, fogDensity: 0.038,
+    skyStops: [[0, '#101b25'], [0.35, '#254c3b'], [0.62, '#71905f'], [0.8, '#c2a36a'], [1, '#17271c']],
+    tableColor: 0x513a27, tableRough: 0.9, matColor: 0xb69a70, matBorder: 0x28533c,
+    showPagne: true, showWater: false, hemiSky: 0xcce3bd, hemiGround: 0x253d28, hemiInt: 0.95,
+    sunColor: 0xffe1a6, sunInt: 1.9, sunPos: [-7, 13, 5], rimColor: 0x7fc59b, rimInt: 0.8,
+    lampColor: 0xffc878, lampInt: 3.2, dustColor: 0xd9e7aa,
+  },
+  {
+    id: 'dangbe',
+    name: 'Cour de Dangbé',
+    icon: '🐍', shopPrice: 850,
+    bg: 0x251c18, fog: 0x392820, fogDensity: 0.03,
+    skyStops: [[0, '#1d2330'], [0.34, '#51443b'], [0.62, '#bd8a53'], [0.8, '#e1b875'], [1, '#2b2119']],
+    tableColor: 0x765238, tableRough: 0.9, matColor: 0xc9aa7c, matBorder: 0x276749,
+    showPagne: true, showWater: false, hemiSky: 0xffe6c2, hemiGround: 0x493422, hemiInt: 0.96,
+    sunColor: 0xffd99a, sunInt: 2.15, sunPos: [8, 12, 4], rimColor: 0x91b9a0, rimInt: 0.78,
+    lampColor: 0xffb45f, lampInt: 4.0, dustColor: 0xffd995,
+  },
 ];
 
 export const BOARDS = [

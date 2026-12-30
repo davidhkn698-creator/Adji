@@ -109,11 +109,8 @@
           </div>
 
           <div class="hud-actions">
-            <div class="coin-pill" id="hud-coins" title="Pièces d’Or">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="#fcd116" stroke="#b87a10" stroke-width="1.6">
-                <circle cx="12" cy="12" r="9.5" />
-                <circle cx="12" cy="12" r="5.5" fill="none" stroke="#b87a10" stroke-width="1.3" />
-              </svg>
+            <div class="coin-pill" id="hud-coins" title="Cauris">
+              <img class="cauri-icon" src="/cauri-token.svg" alt="" />
               <span id="hud-coins-val">100</span>
             </div>
             <button id="btn-camera" class="icon-btn" title="Changer de vue" aria-label="Changer de vue">
@@ -230,11 +227,8 @@
               <button class="shell-pill rank-pill" id="header-rank-pill" type="button" title="Voir mon profil">
                 <span id="header-rank-num">Niv. 1</span>
               </button>
-              <div class="shell-pill gold-pill" title="Pièces d'or">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="#fcd116" stroke="#b87a10" stroke-width="1.6">
-                  <circle cx="12" cy="12" r="9.5" />
-                  <circle cx="12" cy="12" r="5.5" fill="none" stroke="#b87a10" stroke-width="1.3" />
-                </svg>
+              <div class="shell-pill gold-pill" title="Cauris">
+                <img class="cauri-icon" src="/cauri-token.svg" alt="" />
                 <span id="header-coins-val">100</span>
               </div>
             </div>
@@ -340,8 +334,8 @@
             <section class="tab-pane" data-pane="shop">
               <div class="page-card profil-page-card">
                 <div class="picker-row">
-                  <span class="section-label">Boutique Royale (Pièces d’or)</span>
-                  <span class="rank-badge" id="shop-coins-badge">100 🪙</span>
+                  <span class="section-label">Boutique Royale • Cauris</span>
+                  <span class="rank-badge" id="shop-coins-badge">100 cauris</span>
                 </div>
                 <div class="scroll-list shop-list" id="shop-list"></div>
               </div>
@@ -362,6 +356,12 @@
                   <div class="xp-text" id="profile-xp-text">0 / 120 XP</div>
                 </div>
 
+                <div class="music-volume-row">
+                  <label for="music-volume">Volume de l’ambiance</label>
+                  <input id="music-volume" type="range" min="0" max="100" value="42" aria-label="Volume de la musique d’ambiance" />
+                  <output id="music-volume-value" for="music-volume">42%</output>
+                </div>
+
                 <div class="subtabs" role="tablist">
                   <button class="subtab-btn active" data-subtab="summary" type="button">Stats</button>
                   <button class="subtab-btn" data-subtab="challenges" type="button">Défis</button>
@@ -374,7 +374,7 @@
                   <div class="stats-grid-4" id="stats-strip">
                     <div class="stat-tile">
                       <span class="stat-val" id="stat-coins">100</span>
-                      <span class="stat-lbl">Pièces</span>
+                      <span class="stat-lbl">Cauris</span>
                     </div>
                     <div class="stat-tile">
                       <span class="stat-val" id="stat-wins">0</span>

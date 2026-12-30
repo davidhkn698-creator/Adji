@@ -907,6 +907,60 @@ export function buildAllMapProps(scene) {
 
   groups.amazone = amazone;
 
+  // Kpassè sacred forest: a quiet grove of mature iroko silhouettes and mossy stones.
+  const kpassè = new THREE.Group();
+  const groveStone = new THREE.MeshStandardMaterial({ color: 0x53634a, roughness: 0.96 });
+  const groveBark = new THREE.MeshStandardMaterial({ color: 0x493a29, roughness: 0.94 });
+  for (const [x, z, h] of [[-13, -13, 8], [-9, -18, 10], [12, -15, 8.5], [15, -7, 7], [-15, -4, 7.5]]) {
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.86, h, 10), groveBark);
+    trunk.position.set(x, h / 2 - 3.6, z);
+    trunk.castShadow = true;
+    const crown = makeTreeCrown(0x254b35, 2.3, 0.78);
+    crown.position.set(x, h - 2.5, z);
+    kpassè.add(trunk, crown);
+    for (let i = 0; i < 3; i++) {
+      const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65 + i * 0.12, 0), groveStone);
+      stone.position.set(x + (i - 1) * 0.75, -3.25, z + 1.2);
+      stone.scale.y = 0.55;
+      kpassè.add(stone);
+    }
+  }
+  const grovePath = new THREE.Mesh(new THREE.RingGeometry(3.2, 4.1, 48), new THREE.MeshStandardMaterial({ color: 0x9a8359, roughness: 1 }));
+  grovePath.rotation.x = -Math.PI / 2;
+  grovePath.position.set(0, -3.53, -12);
+  kpassè.add(grovePath);
+  groups['kpassè'] = kpassè;
+
+  // Dangbé courtyard: earthen walls and an abstract, coiled serpent motif on a low plinth.
+  const dangbe = new THREE.Group();
+  const shrineWall = new THREE.MeshStandardMaterial({ color: 0x9b6845, roughness: 0.93 });
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(25, 6.5, 0.8), shrineWall);
+  wall.position.set(0, -0.35, -13);
+  wall.receiveShadow = true;
+  dangbe.add(wall);
+  for (const x of [-11, -5.5, 0, 5.5, 11]) {
+    const pier = new THREE.Mesh(new THREE.BoxGeometry(1.1, 7.4, 1.1), new THREE.MeshStandardMaterial({ color: 0x73452f, roughness: 0.88 }));
+    pier.position.set(x, 0.1, -12.25);
+    dangbe.add(pier);
+  }
+  const altar = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.8, 0.7, 12), new THREE.MeshStandardMaterial({ color: 0xc49a62, roughness: 0.82 }));
+  altar.position.set(0, -2.9, -9.2);
+  dangbe.add(altar);
+  const coilCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-1.5, -1.9, -9.2), new THREE.Vector3(-2.1, -0.9, -9.0),
+    new THREE.Vector3(-1.0, -0.25, -9.1), new THREE.Vector3(0.7, -0.45, -9.0),
+    new THREE.Vector3(1.4, -1.1, -9.0), new THREE.Vector3(0.7, -1.65, -8.9),
+    new THREE.Vector3(-0.2, -1.4, -8.8), new THREE.Vector3(-0.2, -0.65, -8.8),
+    new THREE.Vector3(0.55, -0.8, -8.7), new THREE.Vector3(1.8, -1.1, -8.6),
+  ]);
+  const serpent = new THREE.Mesh(new THREE.TubeGeometry(coilCurve, 64, 0.22, 10, false), new THREE.MeshStandardMaterial({ color: 0x26704b, roughness: 0.45, metalness: 0.12 }));
+  serpent.castShadow = true;
+  dangbe.add(serpent);
+  const eyes = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), new THREE.MeshBasicMaterial({ color: 0xf2c75c }));
+  eyes.position.set(1.76, -1.04, -8.39);
+  dangbe.add(eyes);
+  groups.dangbe = dangbe;
+
   // Add all groups hidden by default
   Object.values(groups).forEach((g) => {
     g.visible = false;

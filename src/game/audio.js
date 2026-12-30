@@ -15,6 +15,11 @@ class AdjiAudio {
     this.ambienceLoadPromise = null;
     this.musicSource = null;
     this.musicGain = null;
+    this.musicVolume = 0.42;
+    try {
+      const savedVolume = Number(localStorage.getItem('adji_music_volume_v1'));
+      if (Number.isFinite(savedVolume)) this.musicVolume = Math.max(0, Math.min(1, savedVolume));
+    } catch {}
   }
 
   ensureContext() {
@@ -147,7 +152,7 @@ class AdjiAudio {
     const gain = ctx.createGain();
     source.buffer = this.ambienceBuffers[index];
     gain.gain.setValueAtTime(0, ctx.currentTime);
-    gain.gain.linearRampToValueAtTime(0.16, ctx.currentTime + 0.8);
+    gain.gain.linearRampToValueAtTime(0.38 * this.musicVolume, ctx.currentTime + 0.8);
     source.connect(gain);
     gain.connect(ctx.destination);
     source.onended = () => {
@@ -161,6 +166,14 @@ class AdjiAudio {
     source.start();
     this.musicSource = source;
     this.musicGain = gain;
+  }
+
+  setMusicVolume(value) {
+    this.musicVolume = Math.max(0, Math.min(1, Number(value) || 0));
+    try { localStorage.setItem('adji_music_volume_v1', String(this.musicVolume)); } catch {}
+    if (this.musicGain && this.ctx) {
+      this.musicGain.gain.setTargetAtTime(0.38 * this.musicVolume, this.ctx.currentTime, 0.06);
+    }
   }
 
   stopMusic() {

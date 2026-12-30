@@ -17,7 +17,29 @@ export function createMapGroundTextures(mapId) {
   const dCtx = diff.getContext('2d');
   const bCtx = bump.getContext('2d');
 
-  if (mapId === 'ganvie') {
+  if (mapId === 'kpassè') {
+    dCtx.fillStyle = '#4b4932';
+    dCtx.fillRect(0, 0, size, size);
+    bCtx.fillStyle = '#888888';
+    bCtx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 1800; i++) {
+      const x = hash2(i, 61) * size;
+      const y = hash2(i, 67) * size;
+      const r = 2 + hash2(i, 71) * 11;
+      dCtx.fillStyle = hash2(i, 73) > 0.5 ? 'rgba(120,137,79,0.35)' : 'rgba(35,48,28,0.3)';
+      dCtx.beginPath(); dCtx.ellipse(x, y, r * 1.8, r, hash2(i, 79), 0, Math.PI * 2); dCtx.fill();
+    }
+  } else if (mapId === 'dangbe') {
+    dCtx.fillStyle = '#a4784f';
+    dCtx.fillRect(0, 0, size, size);
+    bCtx.fillStyle = '#888888';
+    bCtx.fillRect(0, 0, size, size);
+    for (let y = 0; y < size; y += 64) for (let x = 0; x < size; x += 96) {
+      dCtx.fillStyle = `rgba(83,47,28,${0.12 + hash2(x, y) * 0.12})`;
+      dCtx.fillRect(x + 3, y + 3, 90, 58);
+      bCtx.fillStyle = '#a0a0a0'; bCtx.fillRect(x + 4, y + 4, 88, 56);
+    }
+  } else if (mapId === 'ganvie') {
     // Weathered teak deck planks over the lagoon
     dCtx.fillStyle = '#5c4129';
     dCtx.fillRect(0, 0, size, size);

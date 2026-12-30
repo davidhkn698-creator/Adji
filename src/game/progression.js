@@ -183,6 +183,7 @@ export function createDefaultProfile() {
     winsRoi: 0,
     claimedChallenges: [],
     ownedBoards: [],
+    ownedMaps: [],
     ownedItems: [],
     handCustom: {
       gender: 'homme', // 'homme' | 'femme'

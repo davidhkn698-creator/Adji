@@ -197,7 +197,7 @@ function updateStatsUI() {
   if (hudCoins) hudCoins.textContent = stats.coins;
   if (headerCoins) headerCoins.textContent = stats.coins;
   const shopCoins = document.getElementById('shop-coins-badge');
-  if (shopCoins) shopCoins.textContent = `${stats.coins} 🪙`;
+  if (shopCoins) shopCoins.innerHTML = `<img class="cauri-icon" src="/cauri-token.svg" alt="" /> ${stats.coins} cauris`;
   renderProfileUI();
   renderShopUI();
 }
@@ -208,6 +208,7 @@ function renderShopUI() {
   list.innerHTML = '';
 
   const ownedBoards = profile.ownedBoards || [];
+  const ownedMaps = profile.ownedMaps || [];
   const ownedItems = profile.ownedItems || [];
 
   const catalog = [];
@@ -221,6 +222,11 @@ function renderShopUI() {
       price: b.shopPrice,
       owned: ownedBoards.includes(b.id),
     });
+  });
+  MAPS.filter((m) => m.shopPrice).forEach((m) => {
+    catalog.push({ type: 'map', id: m.id, icon: m.icon, title: m.name,
+      desc: m.id === 'kpassè' ? 'Forêt ancienne, grands arbres et pierres moussues' : 'Cour en terre et symbole stylisé de Dan',
+      price: m.shopPrice, owned: ownedMaps.includes(m.id) });
   });
   [
     ['bracelet', HAND_ITEMS.bracelets, 'Bracelet'],
@@ -254,7 +260,7 @@ function renderShopUI() {
       btn.textContent = '✓ Acheté';
       btn.disabled = true;
     } else {
-      btn.textContent = `${entry.price} 🪙`;
+      btn.innerHTML = `<img class="cauri-icon" src="/cauri-token.svg" alt="" /> ${entry.price} cauris`;
       btn.disabled = stats.coins < entry.price;
       btn.addEventListener('click', () => {
         if (stats.coins < entry.price) return;
@@ -264,6 +270,10 @@ function renderShopUI() {
           profile.ownedBoards = [...(profile.ownedBoards || []), entry.id];
           selectedBoardId = entry.id;
           scene3D.applyBoardTheme(BOARDS.find((b) => b.id === entry.id));
+        } else if (entry.type === 'map') {
+          profile.ownedMaps = [...(profile.ownedMaps || []), entry.id];
+          selectedMapId = entry.id;
+          scene3D.applyMapTheme(MAPS.find((m) => m.id === entry.id));
         } else {
           profile.ownedItems = [...(profile.ownedItems || []), entry.uid];
           profile.handCustom[entry.catKey] = entry.id;
@@ -278,7 +288,7 @@ function renderShopUI() {
     }
     card.innerHTML = `<div class="shop-big-icon">${entry.icon}</div>
       <div class="shop-card-title">${entry.title}</div>
-      <div class="shop-card-sub">${entry.type === 'board' ? 'Plateau royal' : 'Main 3D'}</div>`;
+      <div class="shop-card-sub">${entry.type === 'board' ? 'Plateau royal' : entry.type === 'map' ? 'Nouvel environnement' : 'Main 3D'}</div>`;
     card.appendChild(btn);
     list.appendChild(card);
   });
@@ -952,6 +962,11 @@ MAPS.forEach((m) => {
   btn.title = m.name;
   btn.addEventListener('click', () => {
     audio.playTap();
+    if (m.shopPrice && !(profile.ownedMaps || []).includes(m.id)) {
+      showCombo('BOUTIQUE', `Débloquez ${m.name} (${m.shopPrice} cauris)`);
+      document.querySelector('.tab-btn[data-tab="shop"]')?.click();
+      return;
+    }
     selectedMapId = m.id;
     syncChipUI();
     scene3D.applyMapTheme(m);
@@ -1132,6 +1147,17 @@ document.getElementById('btn-sound').addEventListener('click', () => {
   document.getElementById('icon-sound-off').classList.toggle('hidden', next);
   if (next) audio.playTap();
 });
+
+const musicVolume = document.getElementById('music-volume');
+const musicVolumeValue = document.getElementById('music-volume-value');
+if (musicVolume && musicVolumeValue) {
+  musicVolume.value = String(Math.round(audio.musicVolume * 100));
+  musicVolumeValue.textContent = `${musicVolume.value}%`;
+  musicVolume.addEventListener('input', () => {
+    audio.setMusicVolume(Number(musicVolume.value) / 100);
+    musicVolumeValue.textContent = `${musicVolume.value}%`;
+  });
+}
 
 document.getElementById('btn-rules').addEventListener('click', () => {
   audio.playTap();
