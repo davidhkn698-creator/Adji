@@ -1451,9 +1451,9 @@ document.getElementById('btn-hand-femme')?.addEventListener('click', () => {
 
 // Register Offline Service Worker so Solo & 2 Joueurs work without Internet
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
-  });
+  // Start installation while the splash screen is loading, not after every
+  // image and remote font has delayed the window load event.
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 
 // PWA install prompt: use the native browser prompt when available, otherwise show browser steps.
