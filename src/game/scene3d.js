@@ -1032,26 +1032,34 @@ export class AdjiScene3D {
     const stepDelay = carried.length > 8 ? 0.11 : 0.155;
     const flightDur = 0.22;
 
-    // 1. Hand arrives OPEN WIDE above origin pit
+    // 1. Approach slowly with the palm open and centered above the origin pit.
     const originPos = this.pitCenters[originPit].clone();
-    originPos.y = this.boardTopWorldY + 0.62;
-    this.hands.moveTo(player, originPos, 0.05);
-    await new Promise((r) => setTimeout(r, 175));
+    originPos.y = this.boardTopWorldY + 1.02;
+    this.hands.moveTo(player, originPos, 0.02);
+    await new Promise((r) => setTimeout(r, 300));
 
-    // Hand dips down and CLOSES FIRMLY into a fist to grab ALL seeds at once!
-    originPos.y = this.boardTopWorldY + 0.24;
-    this.hands.moveTo(player, originPos, 1.0);
-    await new Promise((r) => setTimeout(r, 120));
+    // Lower the open fingers into the hollow before curling them around the seeds.
+    originPos.y = this.boardTopWorldY + 0.4;
+    this.hands.moveTo(player, originPos, 0.08);
+    await new Promise((r) => setTimeout(r, 190));
 
-    // Immediately pull ALL seeds cleanly into the palm (synced per-frame in animate(), zero jitter!)
+    originPos.y = this.boardTopWorldY + 0.08;
+    this.hands.moveTo(player, originPos, 0.5);
+    await new Promise((r) => setTimeout(r, 170));
+
+    // Close the fingers around the seeds while the hand is inside the case.
+    this.hands.moveTo(player, originPos, 0.96);
+    await new Promise((r) => setTimeout(r, 190));
+
+    // Pull the collected seeds into the cupped palm (synced per-frame in animate()).
     const heldInHand = new Set(carried);
     this.heldSeedsSync = { player, set: heldInHand };
     this.callbacks.onSeedPickup?.(carried.length, player);
 
-    // Lift closed fist carrying ALL seeds together
-    originPos.y = this.boardTopWorldY + 0.8;
-    this.hands.moveTo(player, originPos, 0.96);
-    await new Promise((r) => setTimeout(r, 150));
+    // Lift the closed hand out of the pit with the seeds held against the palm.
+    originPos.y = this.boardTopWorldY + 0.92;
+    this.hands.moveTo(player, originPos, 0.92);
+    await new Promise((r) => setTimeout(r, 250));
 
     // 2. Hand glides over each pit along sim.path dropping seeds one by one FROM THE HAND
     const totalSowTime = carried.length * stepDelay + flightDur;
