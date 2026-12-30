@@ -258,7 +258,7 @@ function renderShopUI() {
       btn.disabled = stats.coins < entry.price;
       btn.addEventListener('click', () => {
         if (stats.coins < entry.price) return;
-        audio.playCapture(4);
+        audio.playTap();
         stats.coins -= entry.price;
         if (entry.type === 'board') {
           profile.ownedBoards = [...(profile.ownedBoards || []), entry.id];
@@ -493,8 +493,8 @@ const scene3D = new AdjiScene3D(canvas, {
     haptic(14);
     handleHumanMove(pitIndex);
   },
-  onSeedDrop: (count) => {
-    audio.playSeedDrop(count);
+  onSeedDrop: () => {
+    audio.playSeedDrop();
     haptic(6);
   },
   onCaptureBurst: (count, player) => {
@@ -720,7 +720,6 @@ async function executeMove(pitIndex) {
   if (!result) return;
 
   busy = true;
-  audio.playPickup();
   updateHUD();
 
   await scene3D.animateMove(player, pitIndex, result.sim, result.nextState);
@@ -1372,12 +1371,16 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-// Proactive PWA Install / Download Prompt on Chrome & Android
+// PWA install prompt: use the native browser prompt when available, otherwise show browser steps.
 (function setupInstallPrompt() {
   const banner = document.getElementById('install-banner');
   const btnInstall = document.getElementById('btn-install-app');
   const btnClose = document.getElementById('btn-install-close');
-  if (!banner || !btnInstall || !btnClose) return;
+  const help = document.getElementById('install-help');
+  const helpClose = document.getElementById('btn-install-help-close');
+  const helpIntro = document.getElementById('install-help-intro');
+  const helpSteps = document.getElementById('install-help-steps');
+  if (!banner || !btnInstall || !btnClose || !help || !helpClose || !helpIntro || !helpSteps) return;
 
   const isStandalone =
     window.matchMedia('(display-mode: standalone)').matches ||
@@ -1386,6 +1389,61 @@ if ('serviceWorker' in navigator) {
 
   // Always show install reminder when NOT running as installed standalone app
   let deferredPrompt = null;
+
+  const getInstallInstructions = () => {
+    const ua = navigator.userAgent;
+    const isIOS = /iPhone|iPad|iPod/i.test(ua);
+    const isAndroid = /Android/i.test(ua);
+    const isEdge = /Edg\//i.test(ua);
+    const isFirefox = /Firefox\//i.test(ua);
+    const isSafari = /Safari/i.test(ua) && !/Chrome|Chromium|CriOS|Edg\//i.test(ua);
+
+    if (isIOS && isSafari) return {
+      intro: 'Dans Safari sur iPhone ou iPad :',
+      steps: ['Touchez le bouton Partager (carré avec une flèche).', 'Choisissez « Sur l’écran d’accueil », puis « Ajouter ».'],
+    };
+    if (isSafari && !isIOS) return {
+      intro: 'Dans Safari sur Mac :',
+      steps: ['Ouvrez le menu « Fichier ».', 'Choisissez « Ajouter au Dock… » puis confirmez.'],
+    };
+    if (isAndroid && isFirefox) return {
+      intro: 'Dans Firefox sur Android :',
+      steps: ['Ouvrez le menu ⋮ de Firefox.', 'Touchez « Installer » ou « Ajouter à l’écran d’accueil ».'],
+    };
+    if (isAndroid) return {
+      intro: 'Dans le menu de votre navigateur :',
+      steps: ['Ouvrez le menu ⋮.', 'Choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil ».'],
+    };
+    if (isEdge) return {
+      intro: 'Dans Microsoft Edge sur PC :',
+      steps: ['Cliquez sur l’icône d’installation dans la barre d’adresse, si elle apparaît.', 'Sinon, ouvrez ⋯ → « Applications » → « Installer ce site en tant qu’application ».'],
+    };
+    if (isFirefox) return {
+      intro: 'Firefox pour ordinateur ne propose pas l’installation PWA de ce site.',
+      steps: ['Pour ajouter ADJI comme application sur PC, ouvrez cette adresse dans Microsoft Edge ou Google Chrome.', 'Dans Edge : ⋯ → « Applications » → « Installer ce site en tant qu’application ».', 'Dans Chrome : cliquez sur l’icône d’installation de la barre d’adresse, ou ⋮ → « Installer la page en tant qu’application ».'],
+    };
+    return {
+      intro: 'Pour installer ADJI sur PC avec Chrome :',
+      steps: ['Cliquez sur l’icône d’installation à droite de la barre d’adresse.', 'Si elle n’apparaît pas, ouvrez ⋮ → « Installer la page en tant qu’application ».'],
+    };
+  };
+
+  const showInstallHelp = () => {
+    const instructions = getInstallInstructions();
+    helpIntro.textContent = instructions.intro;
+    helpSteps.replaceChildren(...instructions.steps.map((step) => {
+      const item = document.createElement('li');
+      item.textContent = step;
+      return item;
+    }));
+    help.classList.remove('hidden');
+    helpClose.focus();
+  };
+
+  const hideInstallHelp = () => {
+    help.classList.add('hidden');
+    btnInstall.focus();
+  };
 
   const showBanner = () => {
     if (!isStandalone) banner.classList.remove('hidden');
@@ -1403,20 +1461,27 @@ if ('serviceWorker' in navigator) {
     audio.playTap();
     if (deferredPrompt) {
       banner.classList.add('hidden');
-      deferredPrompt.prompt();
       try {
+        await deferredPrompt.prompt();
         const choice = await deferredPrompt.userChoice;
         if (choice.outcome === 'accepted') {
-          showCombo('INSTALLATION', 'ADJI est ajouté à votre écran !');
+          showCombo('INSTALLATION', 'ADJI est ajouté à votre appareil !');
         }
-      } catch {}
+      } catch {
+        showInstallHelp();
+      }
       deferredPrompt = null;
       return;
     }
-    showCombo(
-      'INSTALLER SUR CHROME',
-      'Appuyez sur ⋮ en haut → Installer l’application'
-    );
+    showInstallHelp();
+  });
+
+  helpClose.addEventListener('click', hideInstallHelp);
+  help.addEventListener('click', (event) => {
+    if (event.target === help) hideInstallHelp();
+  });
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !help.classList.contains('hidden')) hideInstallHelp();
   });
 
   btnClose.addEventListener('click', () => {

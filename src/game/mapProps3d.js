@@ -171,7 +171,7 @@ function createThatchTexture() {
 
 export function buildAllMapProps(scene) {
   const groups = {};
-  const animatedRefs = { pirogue: null, palms: [], cityLights: [] };
+  const animatedRefs = { pirogue: null, palms: [], cityLights: [], waterRipples: [] };
 
   const abomeyClayTex = createClayBrickTexture('#9c4d2e', '#e5b34c');
   const bancoTex = createClayBrickTexture('#b08b69', '#6e4526');
@@ -304,6 +304,27 @@ export function buildAllMapProps(scene) {
     hut.add(wall, hRoof);
     hut.position.set(hx, -0.6, -15.5 - (idx % 2) * 3.5);
     ganvie.add(hut);
+  });
+
+  // Soft expanding ripples around the pirogue and stilt-house posts
+  const rippleSpots = [
+    [-10.8, -5.8], [-8.2, -5.2], [-6.6, -4.7],
+    [-12.0, -4.8], [-9.0, -3.8], [7.8, -4.5], [7.8, 4.5],
+  ];
+  rippleSpots.forEach(([x, z], idx) => {
+    const rippleMat = new THREE.MeshBasicMaterial({
+      color: 0x9be9e8,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.018, 6, 36), rippleMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(x, -3.48 + (idx % 2) * 0.006, z);
+    ring.userData.phase = idx / rippleSpots.length;
+    ganvie.add(ring);
+    animatedRefs.waterRipples.push(ring);
   });
   groups.ganvie = ganvie;
 
@@ -906,6 +927,14 @@ export function buildAllMapProps(scene) {
       if (ouidah.visible || amazone.visible) {
         animatedRefs.palms.forEach((p, idx) => {
           p.rotation.z = Math.sin(t * 0.9 + idx * 1.8) * 0.03;
+        });
+      }
+      if (ganvie.visible) {
+        animatedRefs.waterRipples.forEach((ring) => {
+          const phase = (t * 0.34 + ring.userData.phase) % 1;
+          const scale = 0.55 + phase * 2.6;
+          ring.scale.set(scale, scale * 0.72, 1);
+          ring.material.opacity = (1 - phase) * 0.2;
         });
       }
     },

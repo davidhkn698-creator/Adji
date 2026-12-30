@@ -16,7 +16,7 @@
     <link rel="manifest" href="/manifest.json" />
     <link rel="preload" as="image" href="/adji-cover.jpg" fetchpriority="high" />
     <link rel="icon" type="image/jpeg" href="/adji-cover.jpg" />
-    <link rel="apple-touch-icon" href="/adji-cover.jpg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/adji-icon-180.png" />
     <meta property="og:title" content="Adji — L'Art Royal d'Abomey" />
     <meta property="og:image" content="/adji-cover.jpg" />
     <title>Adji — L'Art Royal d'Abomey</title>
@@ -60,15 +60,26 @@
         <span id="combo-sub">+4 graines</span>
       </div>
 
-      <!-- PWA Install / Download Prompt Banner (Chrome / Android) -->
+      <!-- PWA install prompt for supported browsers, with manual instructions elsewhere -->
       <div id="install-banner" class="install-banner hidden" role="dialog" aria-label="Installer Adji">
-        <img src="/adji-cover.jpg" alt="" class="install-icon" />
+        <img src="/adji-icon-180.png" alt="" class="install-icon" />
         <div class="install-meta">
           <strong>Installer ADJI</strong>
-          <span>Jouez hors connexion sur votre téléphone</span>
+          <span>Sur ordinateur ou téléphone</span>
         </div>
         <button id="btn-install-app" class="install-cta" type="button">Installer</button>
         <button id="btn-install-close" class="install-close" type="button" aria-label="Fermer">✕</button>
+      </div>
+
+      <div id="install-help" class="install-help hidden" role="dialog" aria-modal="true" aria-labelledby="install-help-title">
+        <div class="install-help-card">
+          <button id="btn-install-help-close" class="install-help-close" type="button" aria-label="Fermer">✕</button>
+          <div class="install-help-icon">⬇</div>
+          <h2 id="install-help-title">Installer ADJI</h2>
+          <p id="install-help-intro"></p>
+          <ol id="install-help-steps"></ol>
+          <p class="install-help-note">L’installation est proposée par le navigateur. ADJI doit être ouvert depuis son adresse web sécurisée.</p>
+        </div>
       </div>
 
       <!-- Opening Cinematic Overlay (Map Name + Skip Button) -->

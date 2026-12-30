@@ -670,6 +670,9 @@ export class AdjiScene3D {
       });
 
       const mesh = new THREE.Mesh(seedGeo, mat);
+      const variation = (i * 37 % 17) / 17;
+      mesh.scale.set(0.92 + variation * 0.16, 0.9 + ((i * 11) % 13) / 13 * 0.16, 0.92 + ((i * 7) % 19) / 19 * 0.13);
+      mesh.rotation.set(variation * 0.3, (i * 2.399) % (Math.PI * 2), ((i * 13) % 11) * 0.025);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.userData = { id: i };
@@ -684,13 +687,18 @@ export class AdjiScene3D {
   buildDustMotes() {
     const count = 90;
     const positions = new Float32Array(count * 3);
+    this.dustPhases = new Float32Array(count);
+    this.dustDrift = new Float32Array(count);
     for (let i = 0; i < count; i++) {
       positions[i * 3] = (Math.random() - 0.5) * 18;
       positions[i * 3 + 1] = 0.6 + Math.random() * 6.5;
       positions[i * 3 + 2] = (Math.random() - 0.5) * 12;
+      this.dustPhases[i] = Math.random() * Math.PI * 2;
+      this.dustDrift[i] = 0.18 + Math.random() * 0.5;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    this.dustBasePositions = positions.slice();
     const mat = new THREE.PointsMaterial({
       color: 0xffd58f,
       size: 0.075,
@@ -1546,8 +1554,16 @@ export class AdjiScene3D {
 
     // Drifting golden dust motes
     if (this.dustPoints) {
-      this.dustPoints.rotation.y = t * 0.025;
-      this.dustPoints.position.y = Math.sin(t * 0.4) * 0.15;
+      const positions = this.dustPoints.geometry.attributes.position.array;
+      for (let i = 0; i < this.dustPhases.length; i++) {
+        const j = i * 3;
+        const phase = this.dustPhases[i];
+        const drift = this.dustDrift[i];
+        positions[j] = this.dustBasePositions[j] + Math.sin(t * 0.19 + phase) * drift;
+        positions[j + 1] = this.dustBasePositions[j + 1] + Math.sin(t * 0.32 + phase * 1.7) * 0.12;
+        positions[j + 2] = this.dustBasePositions[j + 2] + Math.cos(t * 0.16 + phase) * drift * 0.7;
+      }
+      this.dustPoints.geometry.attributes.position.needsUpdate = true;
     }
 
     this.renderer.render(this.scene, this.camera);

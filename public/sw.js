@@ -11,7 +11,14 @@ const CORE_ASSETS = [
   '/index.html',
   '/manifest.json',
   '/adji-cover.jpg',
+  '/adji-icon-180.png',
+  '/adji-icon-192.png',
+  '/adji-icon-512.png',
   '/benin-flag.png',
+  '/seed-movement.wav',
+  '/seed-capture.wav',
+  '/ambience-drums-night.mp3',
+  '/ambience-kalimba-loop.wav',
 /* __INJECT_ASSETS__ */
 ];
 
