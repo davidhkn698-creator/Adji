@@ -1272,6 +1272,15 @@ body,
   margin-bottom: 3px;
 }
 
+.intro-stage {
+  margin: 4px 0 7px;
+  color: #e6c98a;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
 .intro-matchup {
   font-family: 'Cinzel', serif;
   font-size: clamp(18px, 4.5vw, 24px);

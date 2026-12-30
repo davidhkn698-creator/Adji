@@ -29,6 +29,18 @@ const STORE_RX = 0.62;
 const STORE_RZ = 1.56;
 const STORE_DEPTH = 0.60;
 
+const MAP_INTRO_FOCUS = {
+  abomey: [0, 1.4, -10.5],
+  ganvie: [0, -0.1, -13.5],
+  ouidah: [0, 0.8, -14.5],
+  pendjari: [-3, 1.2, -13.5],
+  cotonou: [0, -0.5, -15.5],
+  natitingou: [0, 0.8, -13.5],
+  amazone: [0, 1.2, -19.5],
+  'kpassè': [0, 1.2, -12.5],
+  dangbe: [0, 0.8, -12.5],
+};
+
 // Seed palette inspired by real Caesalpinia bonduc (Adji) & polished river stones
 const SEED_COLORS = [
   0x8e9183, // Classic olive-grey adji seed
@@ -732,6 +744,7 @@ export class AdjiScene3D {
    */
   applyMapTheme(mapTheme) {
     if (!mapTheme) return;
+    this.activeMapId = mapTheme.id;
     this.scene.background.setHex(mapTheme.bg);
     this.scene.fog.color.setHex(mapTheme.fog);
     this.scene.fog.density = mapTheme.fogDensity;
@@ -896,19 +909,33 @@ export class AdjiScene3D {
    * Plays a smooth, unhurried opening cinematic showcasing the chosen map
    * environment, monuments, carved traditional table & benches before play.
    */
-  playMatchIntro(durationSec = 7.8) {
+  playMatchIntro(durationSec = 10.5) {
     if (this.introState) {
       this.skipIntro();
     }
     this.isLerpingCam = false;
     this.applyCameraPreset(this.cameraMode, false);
     const endCamPos = this.targetCamPos.clone();
+    const focus = new THREE.Vector3(...(MAP_INTRO_FOCUS[this.activeMapId] || [0, 1.2, -11]));
+    const startCam = this.camera.position.clone();
+    const wideCam = new THREE.Vector3(focus.x - 17, focus.y + 12, focus.z + 19);
+    const detailCam = new THREE.Vector3(focus.x + 13, focus.y + 7, focus.z + 11);
+    const cameraPath = new THREE.CatmullRomCurve3([startCam, wideCam, detailCam, endCamPos], false, 'centripetal');
+    const targetPath = new THREE.CatmullRomCurve3([
+      this.controls.target.clone(),
+      focus.clone(),
+      focus.clone().lerp(new THREE.Vector3(0, 0.7, -1), 0.28),
+      new THREE.Vector3(0, 0.35, 0),
+    ], false, 'centripetal');
 
     return new Promise((resolve) => {
       this.introState = {
         elapsed: 0,
         duration: durationSec,
         endCamPos,
+        cameraPath,
+        targetPath,
+        stageEl: document.getElementById('intro-stage'),
         resolve,
       };
     });
@@ -1384,41 +1411,15 @@ export class AdjiScene3D {
     const dt = Math.min(this.clock.getDelta(), 0.05);
     const t = this.clock.elapsedTime;
 
-    // Slow, sweeping opening cinematic showcasing the chosen Beninese space & monument
+    // A map-specific panorama travels around the landmark, then settles over the board.
     if (this.introState) {
       this.introState.elapsed += dt;
       const u = Math.min(1, this.introState.elapsed / this.introState.duration);
-
-      if (u < 0.52) {
-        // Phase 1 (0 -> 4.0s): Slow dramatic panorama across the monument, buildings & landscape
-        const p = u / 0.52;
-        const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
-        const angle = -1.1 + ease * 1.65;
-        const radius = 23.5 - ease * 3.0;
-        this.camera.position.set(
-          Math.sin(angle) * radius,
-          4.8 + ease * 2.8,
-          Math.cos(angle) * radius * 0.85
-        );
-        this.controls.target.set(0, 2.2 - ease * 1.4, -8.5 + ease * 5.2);
-      } else if (u < 0.84) {
-        // Phase 2 (4.0 -> 6.5s): Graceful descent revealing the carved table, benches & Adji board
-        const p = (u - 0.52) / 0.32;
-        const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
-        const angle = 0.55 - ease * 0.55;
-        const radius = 20.5 - ease * 4.5;
-        this.camera.position.set(
-          Math.sin(angle) * radius,
-          7.6 + ease * 1.8,
-          Math.cos(angle) * radius * 0.84
-        );
-        this.controls.target.set(0, 0.8 - ease * 0.45, -3.3 + ease * 3.3);
-      } else {
-        // Phase 3 (6.5 -> 7.8s): Smooth glide directly into the active gameplay camera
-        const p = (u - 0.84) / 0.16;
-        const ease = 1 - Math.pow(1 - p, 2);
-        this.camera.position.lerp(this.introState.endCamPos, Math.max(0.08, ease * 0.35));
-        this.controls.target.lerp(new THREE.Vector3(0, 0.35, 0), Math.max(0.08, ease * 0.35));
+      const pathU = u * u * (3 - 2 * u);
+      this.camera.position.copy(this.introState.cameraPath.getPoint(pathU));
+      this.controls.target.copy(this.introState.targetPath.getPoint(pathU));
+      if (this.introState.stageEl) {
+        this.introState.stageEl.textContent = u < 0.32 ? 'VUE PANORAMIQUE' : u < 0.72 ? 'DÉCOUVERTE DU LIEU' : 'LE PLATEAU ENTRE EN SCÈNE';
       }
 
       if (u >= 1) {

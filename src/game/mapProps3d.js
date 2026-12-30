@@ -6,12 +6,74 @@ import * as THREE from 'three';
  */
 
 function makeTreeCrown(color, radius = 1.2, yScale = 0.6) {
-  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.9 });
-  const geo = new THREE.DodecahedronGeometry(radius, 1);
-  geo.scale(1.25, yScale, 1.1);
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.castShadow = true;
-  return mesh;
+  const canopy = new THREE.Group();
+  const coreMat = new THREE.MeshStandardMaterial({ color, roughness: 0.95 });
+  const core = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.72, 18, 14), coreMat);
+  core.scale.set(1.14, yScale, 0.92);
+  canopy.add(core);
+
+  // Overlapping foliage clumps form an irregular, dense canopy with several leaf tones.
+  const leafGeo = new THREE.DodecahedronGeometry(0.46, 1);
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, vertexColors: true });
+  const clusters = new THREE.InstancedMesh(leafGeo, leafMat, 150);
+  const palette = [color, 0x365d2c, 0x477333, 0x5e8036, 0x728d42, 0x2e5229];
+  const dummy = new THREE.Object3D();
+  let placed = 0;
+  while (placed < 150) {
+    const x = (Math.random() * 2 - 1) * radius;
+    const y = (Math.random() * 2 - 1) * radius * yScale;
+    const z = (Math.random() * 2 - 1) * radius * 0.86;
+    const norm = (x / radius) ** 2 + (y / (radius * yScale)) ** 2 + (z / (radius * 0.86)) ** 2;
+    if (norm > 1.08) continue;
+    const size = 0.48 + Math.random() * 0.42;
+    dummy.position.set(x, y, z);
+    dummy.rotation.set(Math.random() * 0.5, Math.random() * Math.PI * 2, Math.random() * 0.5);
+    dummy.scale.set(size * (0.85 + Math.random() * 0.45), size * (0.72 + Math.random() * 0.5), size * (0.8 + Math.random() * 0.5));
+    dummy.updateMatrix();
+    clusters.setMatrixAt(placed, dummy.matrix);
+    clusters.setColorAt(placed, new THREE.Color(palette[Math.floor(Math.random() * palette.length)]));
+    placed++;
+  }
+  clusters.castShadow = true;
+  clusters.receiveShadow = true;
+  canopy.add(clusters);
+  return canopy;
+}
+
+function createBroadleafTree(x, z, height = 7, radius = 3.2, groundY = -3.58, leafColor = 0x426832) {
+  const tree = new THREE.Group();
+  tree.position.set(x, groundY, z);
+  const bark = new THREE.MeshStandardMaterial({ color: 0x493222, roughness: 0.94 });
+  const trunkPath = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0), new THREE.Vector3(-0.12, height * 0.28, 0.03),
+    new THREE.Vector3(0.12, height * 0.58, -0.04), new THREE.Vector3(0, height * 0.84, 0),
+  ]);
+  const trunk = new THREE.Mesh(new THREE.TubeGeometry(trunkPath, 18, 0.32, 10, false), bark);
+  trunk.castShadow = true;
+  tree.add(trunk);
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 + 0.25;
+    const start = new THREE.Vector3(0, height * (0.64 + (i % 2) * 0.04), 0);
+    const end = new THREE.Vector3(Math.cos(a) * radius * 0.72, height * (0.77 + (i % 3) * 0.025), Math.sin(a) * radius * 0.72);
+    const branchCurve = new THREE.QuadraticBezierCurve3(start, new THREE.Vector3(end.x * 0.45, end.y + 0.45, end.z * 0.45), end);
+    const branch = new THREE.Mesh(new THREE.TubeGeometry(branchCurve, 12, 0.13, 7, false), bark);
+    branch.castShadow = true;
+    tree.add(branch);
+  }
+  const crown = makeTreeCrown(leafColor, radius, 0.72);
+  crown.position.set(0, height * 0.8, 0);
+  tree.add(crown);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2;
+    const rootCurve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(0, 0.36, 0),
+      new THREE.Vector3(Math.cos(a) * 0.52, 0.05, Math.sin(a) * 0.52),
+      new THREE.Vector3(Math.cos(a) * 1.12, 0.025, Math.sin(a) * 1.12)
+    );
+    const root = new THREE.Mesh(new THREE.TubeGeometry(rootCurve, 10, 0.13, 7, false), bark);
+    tree.add(root);
+  }
+  return tree;
 }
 
 function createPalmTree(height = 6.2, lean = 0.35) {
@@ -257,6 +319,8 @@ export function buildAllMapProps(scene) {
   abomey.add(createDjembe(-9.6, -0.02, -3.4, 0.95));
   abomey.add(createCalabash(8.4, 0.05, 1.8, 0.95));
   abomey.add(createCalabash(-8.4, 0.05, 3.1, 0.72, 0xc98a3c));
+  abomey.add(createBroadleafTree(-16.2, -13.5, 7.2, 3.0, abomeyGroundY, 0x49652f));
+  abomey.add(createBroadleafTree(16.2, -13.5, 7.8, 3.3, abomeyGroundY, 0x526b34));
   groups.abomey = abomey;
 
   // ── 2. GANVIÉ (Cité Lacustre sur l'Eau) ──
@@ -370,6 +434,8 @@ export function buildAllMapProps(scene) {
   palm2.position.set(10.6, -3.58, -7.2);
   ouidah.add(palm1, palm2);
   animatedRefs.palms.push(palm1, palm2);
+  ouidah.add(createBroadleafTree(-15.0, -10.2, 6.8, 2.8, -3.58, 0x4d7338));
+  ouidah.add(createBroadleafTree(15.0, -11.6, 7.4, 3.0, -3.58, 0x5a7838));
   // Coral starfish & shells on warm sand
   const starMat = new THREE.MeshStandardMaterial({ color: 0xd96b43, roughness: 0.78 });
   const star = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.5, 0.1, 5), starMat);
@@ -629,6 +695,8 @@ export function buildAllMapProps(scene) {
     cotonou.add(bar);
   });
   groups.cotonou = cotonou;
+  cotonou.add(createBroadleafTree(-17.0, -12.4, 7.0, 2.8, -3.58, 0x315c38));
+  cotonou.add(createBroadleafTree(17.0, -11.3, 6.6, 2.6, -3.58, 0x3a643a));
 
   // ── 6. TATA SOMBA (Natitingou / Atacora) ──
   const natitingou = new THREE.Group();
@@ -672,6 +740,8 @@ export function buildAllMapProps(scene) {
   };
   natitingou.add(createTata(-7.8, -12.8, 1.0));
   natitingou.add(createTata(7.6, -13.5, 0.9));
+  natitingou.add(createBroadleafTree(-13.7, -9.0, 6.6, 2.8, -3.58, 0x526b36));
+  natitingou.add(createBroadleafTree(13.8, -9.8, 7.2, 3.1, -3.58, 0x627740));
   // Atacora mountain stones behind
   const mtnMat = new THREE.MeshStandardMaterial({ color: 0x6e5d52, roughness: 0.95 });
   const mtn1 = new THREE.Mesh(new THREE.ConeGeometry(9.5, 8.2, 7), mtnMat);
@@ -937,6 +1007,8 @@ export function buildAllMapProps(scene) {
   aPalm2.position.set(14.5, plazaY, -11.5);
   amazone.add(aPalm1, aPalm2);
   animatedRefs.palms.push(aPalm1, aPalm2);
+  amazone.add(createBroadleafTree(-12.4, -7.2, 6.2, 2.6, plazaY, 0x356638));
+  amazone.add(createBroadleafTree(12.4, -7.2, 6.0, 2.5, plazaY, 0x44723a));
 
   // Sleek illuminated esplanade bollard lights along both sides
   const bollardBodyMat = new THREE.MeshStandardMaterial({ color: 0x374151, metalness: 0.7, roughness: 0.35 });
@@ -987,6 +1059,8 @@ export function buildAllMapProps(scene) {
   grovePath.rotation.x = -Math.PI / 2;
   grovePath.position.set(0, -3.53, -12);
   kpassè.add(grovePath);
+  kpassè.add(createBroadleafTree(-4.8, -7.5, 8.2, 3.4, -3.58, 0x3c6434));
+  kpassè.add(createBroadleafTree(5.5, -14.4, 9.0, 3.8, -3.58, 0x426d38));
   groups['kpassè'] = kpassè;
 
   // Dangbé courtyard: earthen walls and an abstract, coiled serpent motif on a low plinth.
@@ -1017,6 +1091,8 @@ export function buildAllMapProps(scene) {
   const eyes = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), new THREE.MeshBasicMaterial({ color: 0xf2c75c }));
   eyes.position.set(1.76, -1.04, -8.39);
   dangbe.add(eyes);
+  dangbe.add(createBroadleafTree(-14.0, -7.3, 6.8, 2.8, -3.58, 0x496d37));
+  dangbe.add(createBroadleafTree(14.0, -7.3, 7.0, 2.9, -3.58, 0x3b6231));
   groups.dangbe = dangbe;
 
   // Add all groups hidden by default

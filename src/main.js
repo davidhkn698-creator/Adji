@@ -651,7 +651,7 @@ async function startNewGame() {
   }
   introHud?.classList.remove('hidden');
 
-  await scene3D.playMatchIntro(7.8);
+  await scene3D.playMatchIntro(10.5);
 
   introHud?.classList.add('hidden');
   hud.classList.remove('hidden');
