@@ -911,7 +911,6 @@ const onlineRoom = new OnlineRoom({
     if (role === 'host') {
       onlineRoom.sendTheme(activeMap.id, activeBoard.id);
     }
-    startNewGame({ forceNew: true });
   },
   onTheme: (mapId, boardId) => {
     if (!MAPS.some((map) => map.id === mapId) || !BOARDS.some((board) => board.id === boardId)) return;
