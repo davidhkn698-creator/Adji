@@ -90,6 +90,78 @@ function createCalabash(x, y, z, scale = 1, color = 0xb56d33) {
   return g;
 }
 
+function createSeatedAudience(benchX, benchZ, paletteOffset = 0) {
+  const group = new THREE.Group();
+  group.position.set(benchX, -3.55, benchZ);
+  const wood = new THREE.MeshStandardMaterial({ color: 0x55351f, roughness: 0.86 });
+  const woodLight = new THREE.MeshStandardMaterial({ color: 0x80552f, roughness: 0.78 });
+  const clothes = [0x176846, 0xc58132, 0x873a2b, 0x254c65, 0xd3aa50, 0x50336a];
+  const skins = [0x573522, 0x70462f, 0x482b20, 0x80553a];
+  const clothMats = clothes.map((color) => new THREE.MeshStandardMaterial({ color, roughness: 0.88 }));
+  const skinMats = skins.map((color) => new THREE.MeshStandardMaterial({ color, roughness: 0.68 }));
+  const hairMat = new THREE.MeshStandardMaterial({ color: 0x211912, roughness: 0.94 });
+  const benchTop = new THREE.Mesh(new THREE.BoxGeometry(4.25, 0.16, 0.52), woodLight);
+  benchTop.position.set(0, 0.87, 0);
+  benchTop.castShadow = true;
+  group.add(benchTop);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(4.25, 0.68, 0.14), wood);
+  back.position.set(0, 1.28, -0.27);
+  back.castShadow = true;
+  group.add(back);
+  for (const x of [-1.88, 1.88]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.9, 0.18), wood);
+    leg.position.set(x, 0.43, 0);
+    group.add(leg);
+    const support = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.12, 0.76), wood);
+    support.position.set(x, 0.28, -0.02);
+    group.add(support);
+  }
+
+  const addLimb = (a, b, radius, material) => {
+    const start = new THREE.Vector3(...a);
+    const end = new THREE.Vector3(...b);
+    const delta = new THREE.Vector3().subVectors(end, start);
+    const limb = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.88, radius, delta.length(), 10), material);
+    limb.position.copy(start).add(end).multiplyScalar(0.5);
+    limb.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
+    limb.castShadow = true;
+    return limb;
+  };
+  for (let i = 0; i < 3; i++) {
+    const x = -1.28 + i * 1.28;
+    const skin = skinMats[(i + paletteOffset) % skinMats.length];
+    const shirt = clothMats[(i + paletteOffset * 2) % clothMats.length];
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.4, 16, 12), shirt);
+    body.scale.set(0.76, 1.18, 0.56);
+    body.position.set(x, 1.35, -0.02);
+    body.castShadow = true;
+    group.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), skin);
+    head.scale.set(0.9, 1.08, 0.92);
+    head.position.set(x, 1.93, 0.035);
+    head.castShadow = true;
+    group.add(head);
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.222, 14, 10), hairMat);
+    hair.scale.set(0.94, 0.48, 0.95);
+    hair.position.set(x, 2.08, 0.005);
+    group.add(hair);
+    // Relaxed seated legs, with knees forward and feet resting on the ground.
+    group.add(addLimb([x - 0.12, 1.02, 0.12], [x - 0.12, 0.83, 0.63], 0.14, shirt));
+    group.add(addLimb([x + 0.12, 1.02, 0.12], [x + 0.12, 0.83, 0.63], 0.14, shirt));
+    group.add(addLimb([x - 0.12, 0.82, 0.63], [x - 0.12, 0.12, 0.72], 0.085, skin));
+    group.add(addLimb([x + 0.12, 0.82, 0.63], [x + 0.12, 0.12, 0.72], 0.085, skin));
+    const leftArm = addLimb([x - 0.27, 1.55, 0.0], [x - 0.2, 1.03, 0.47], 0.085, shirt);
+    const rightArm = addLimb([x + 0.27, 1.55, 0.0], [x + 0.2, 1.03, 0.47], 0.085, shirt);
+    group.add(leftArm, rightArm);
+    for (const handX of [x - 0.2, x + 0.2]) {
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), skin);
+      hand.position.set(handX, 1.0, 0.48);
+      group.add(hand);
+    }
+  }
+  return group;
+}
+
 function createBuildingWindowTexture(seed = 1) {
   const c = document.createElement('canvas');
   c.width = 128;
@@ -960,6 +1032,12 @@ export function buildAllMapProps(scene) {
   eyes.position.set(1.76, -1.04, -8.39);
   dangbe.add(eyes);
   groups.dangbe = dangbe;
+
+  // A small seated audience gives every location a lived-in game-day atmosphere.
+  Object.entries(groups).forEach(([id, mapGroup], index) => {
+    mapGroup.add(createSeatedAudience(-7.5, -5.8, index));
+    mapGroup.add(createSeatedAudience(7.5, -5.8, index + 2));
+  });
 
   // Add all groups hidden by default
   Object.values(groups).forEach((g) => {
