@@ -197,6 +197,15 @@ export function buildAllMapProps(scene) {
     const cap = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.28, 1.55), timberMat);
     cap.position.set(i * 5.2, beamY - 0.14, -11.2);
     abomey.add(cap);
+    // Shallow painted relief panels make the palace court read as earthen masonry.
+    const relief = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.72, 0.035), new THREE.MeshStandardMaterial({ color: i % 2 ? 0x7e3c27 : 0xa45a35, roughness: 0.94 }));
+    relief.position.set(i * 5.2, 1.35, -11.99);
+    abomey.add(relief);
+    for (let k = 0; k < 3; k++) {
+      const inset = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.5, 0.025), new THREE.MeshStandardMaterial({ color: 0xd0a05f, roughness: 0.9 }));
+      inset.position.set(i * 5.2 - 0.42 + k * 0.42, 1.35, -11.96);
+      abomey.add(inset);
+    }
   }
   const wallH = pillarH;
   const wallBack = new THREE.Mesh(new THREE.BoxGeometry(24.8, wallH, 1.1), clayMat);
@@ -279,29 +288,39 @@ export function buildAllMapProps(scene) {
   paddle.position.set(0.3, 0.08, 0.35);
   paddle.rotation.y = 0.28;
   pirogue.add(hull, paddle);
-  pirogue.position.set(-10.8, 0.12, -5.8);
+  pirogue.position.set(-10.8, -3.05, -5.8);
   pirogue.rotation.y = 0.42;
   ganvie.add(pirogue);
   animatedRefs.pirogue = pirogue;
   // Distant stilt huts silhouettes
-  [-11, -3, 6, 12.5].forEach((hx, idx) => {
+  [-13, -9, -5, -1, 3, 7, 11, 15].forEach((hx, idx) => {
     const hut = new THREE.Group();
     for (const sx of [-1.2, 1.2]) {
       for (const sz of [-1.0, 1.0]) {
-        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 2.8, 6), stiltMat);
-        leg.position.set(sx, 0.6, sz);
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 4.0, 8), stiltMat);
+        leg.position.set(sx, -0.9, sz);
         hut.add(leg);
       }
     }
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(3.05, 0.14, 2.65), stiltMat);
+    deck.position.y = 1.1;
     const wall = new THREE.Mesh(
       new THREE.BoxGeometry(2.8, 1.8, 2.4),
-      new THREE.MeshStandardMaterial({ color: 0x8c6340, roughness: 0.9 })
+      new THREE.MeshStandardMaterial({ color: idx % 2 ? 0x9b754e : 0x80603f, roughness: 0.92 })
     );
-    wall.position.y = 2.6;
-    const hRoof = new THREE.Mesh(new THREE.ConeGeometry(2.4, 1.6, 4), thatchMat);
+    wall.position.y = 2.0;
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.6, 0.07), new THREE.MeshStandardMaterial({ color: 0x352319, roughness: 0.92 }));
+    door.position.set(0, 1.9, 1.24);
+    const windowFrameMat = new THREE.MeshStandardMaterial({ color: 0x49301e, roughness: 0.9 });
+    for (const wx of [-0.88, 0.88]) {
+      const window = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.44, 0.08), windowFrameMat);
+      window.position.set(wx, 2.35, 1.23);
+      hut.add(window);
+    }
+    const hRoof = new THREE.Mesh(new THREE.ConeGeometry(2.25, 1.25, 8), thatchMat);
     hRoof.rotation.y = Math.PI / 4;
-    hRoof.position.y = 4.2;
-    hut.add(wall, hRoof);
+    hRoof.position.y = 3.55;
+    hut.add(deck, wall, door, hRoof);
     hut.position.set(hx, -0.6, -15.5 - (idx % 2) * 3.5);
     ganvie.add(hut);
   });
@@ -333,28 +352,28 @@ export function buildAllMapProps(scene) {
   // Monumental "Porte du Non-Retour" arch silhouette on the coastal horizon
   const gateMat = new THREE.MeshStandardMaterial({ color: 0xb86646, roughness: 0.85 });
   const gLeft = new THREE.Mesh(new THREE.BoxGeometry(1.4, 6.2, 1.2), gateMat);
-  gLeft.position.set(-2.6, 2.7, -15.5);
+  gLeft.position.set(-2.6, -0.4, -15.5);
   const gRight = gLeft.clone();
   gRight.position.x = 2.6;
   const gTop = new THREE.Mesh(new THREE.BoxGeometry(7.6, 1.6, 1.5), gateMat);
-  gTop.position.set(0, 6.1, -15.5);
+  gTop.position.set(0, 3.0, -15.5);
   const gCrown = new THREE.Mesh(
     new THREE.BoxGeometry(8.2, 0.5, 1.7),
     new THREE.MeshStandardMaterial({ color: 0xd9a841, roughness: 0.5 })
   );
-  gCrown.position.set(0, 7.1, -15.5);
+  gCrown.position.set(0, 4.0, -15.5);
   ouidah.add(gLeft, gRight, gTop, gCrown);
   // Coconut palm trees swaying gently along beach sides
   const palm1 = createPalmTree(6.8, 0.42);
-  palm1.position.set(-10.8, -0.2, -6.2);
+  palm1.position.set(-10.8, -3.58, -6.2);
   const palm2 = createPalmTree(5.8, -0.35);
-  palm2.position.set(10.6, -0.2, -7.2);
+  palm2.position.set(10.6, -3.58, -7.2);
   ouidah.add(palm1, palm2);
   animatedRefs.palms.push(palm1, palm2);
   // Coral starfish & shells on warm sand
   const starMat = new THREE.MeshStandardMaterial({ color: 0xd96b43, roughness: 0.78 });
   const star = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.5, 0.1, 5), starMat);
-  star.position.set(7.6, 0.08, 3.6);
+  star.position.set(7.6, -3.51, 3.6);
   ouidah.add(star);
   groups.ouidah = ouidah;
 
@@ -500,14 +519,14 @@ export function buildAllMapProps(scene) {
 
   // Illuminated avenue road running past behind the board
   const road = new THREE.Mesh(new THREE.BoxGeometry(44, 0.12, 5.2), streetMat);
-  road.position.set(0, -0.58, -10.5);
+  road.position.set(0, -3.58, -10.5);
   cotonou.add(road);
   for (let x = -18; x <= 18; x += 3.2) {
     const dash = new THREE.Mesh(
       new THREE.BoxGeometry(1.6, 0.14, 0.16),
       new THREE.MeshBasicMaterial({ color: 0xfcd116 })
     );
-    dash.position.set(x, -0.57, -10.5);
+    dash.position.set(x, -3.57, -10.5);
     cotonou.add(dash);
   }
 
@@ -528,6 +547,18 @@ export function buildAllMapProps(scene) {
     const ledge = new THREE.Mesh(new THREE.BoxGeometry(12.05, 0.14, 5.85), concreteMat);
     ledge.position.y = fy - 0.28;
     complex.add(ledge);
+      for (const side of [-1, 1]) {
+        for (let col = 0; col < 6; col++) {
+          const x = -4.45 + col * 1.78;
+          const lit = (col * 3 + floor * 2 + (side > 0 ? 1 : 0)) % 5 < 2;
+          const pane = new THREE.Mesh(
+            new THREE.BoxGeometry(0.86, 0.34, 0.045),
+            lit ? new THREE.MeshBasicMaterial({ color: floor % 2 ? 0xffd58a : 0xf4b85e }) : darkGlassMat
+          );
+          pane.position.set(x, fy, side * 2.82);
+          complex.add(pane);
+        }
+      }
   }
   // Vertical architectural pilasters
   for (let px = -5.4; px <= 5.4; px += 1.8) {
@@ -539,7 +570,7 @@ export function buildAllMapProps(scene) {
   const roofCap = new THREE.Mesh(new THREE.BoxGeometry(12.15, 0.26, 5.95), concreteMat);
   roofCap.position.y = 3.72;
   complex.add(roofCap);
-  complex.position.set(-4.2, -0.55, -16.2);
+  complex.position.set(-4.2, -3.55, -16.2);
   complex.rotation.y = 0.18;
   cotonou.add(complex);
 
@@ -560,7 +591,7 @@ export function buildAllMapProps(scene) {
       metalness: 0.65,
     });
     const twMesh = new THREE.Mesh(new THREE.BoxGeometry(tw, th, tw), towerMat);
-    twMesh.position.set(tx, th * 0.5 - 0.6, tz);
+    twMesh.position.set(tx, th * 0.5 - 3.6, tz);
     cotonou.add(twMesh);
     // Benin tri-color LED crown
     const crownCol = [0x00c979, 0xfcd116, 0xe8112d][idx % 3];
@@ -568,7 +599,7 @@ export function buildAllMapProps(scene) {
       new THREE.BoxGeometry(tw + 0.12, 0.16, tw + 0.12),
       new THREE.MeshBasicMaterial({ color: crownCol })
     );
-    crown.position.set(tx, th - 0.55, tz);
+    crown.position.set(tx, th - 3.55, tz);
     cotonou.add(crown);
   });
 
@@ -578,9 +609,9 @@ export function buildAllMapProps(scene) {
       new THREE.CylinderGeometry(0.06, 0.08, 2.8, 8),
       new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.8, roughness: 0.3 })
     );
-    pole.position.set(lx, 0.8, -8.2);
+    pole.position.set(lx, -2.2, -8.2);
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), warmGlowMat);
-    bulb.position.set(lx, 2.25, -8.2);
+    bulb.position.set(lx, -0.75, -8.2);
     cotonou.add(pole, bulb);
   }
 
@@ -607,6 +638,11 @@ export function buildAllMapProps(scene) {
     const base = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.4, 2.8), bancoMat);
     base.position.y = 1.2;
     t.add(base);
+    const doorway = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.55, 0.12), new THREE.MeshStandardMaterial({ color: 0x38251a, roughness: 0.94 }));
+    doorway.position.set(0, 0.8, 1.43);
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.18, 0.2), thatchMat);
+    lintel.position.set(0, 1.68, 1.43);
+    t.add(doorway, lintel);
     [
       [-1.7, -1.2],
       [1.7, -1.2],
@@ -614,14 +650,24 @@ export function buildAllMapProps(scene) {
       [1.7, 1.2],
       [0, -1.35],
     ].forEach(([tx, tz]) => {
-      const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.68, 3.2, 12), bancoMat);
+      const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.72, 3.2, 16), bancoMat);
       tower.position.set(tx, 1.6, tz);
-      const hat = new THREE.Mesh(new THREE.ConeGeometry(0.8, 1.25, 12), thatchMat);
-      hat.position.set(tx, 3.7, tz);
+      const eave = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.14, 16), thatchMat);
+      eave.position.set(tx, 3.18, tz);
+      const hat = new THREE.Mesh(new THREE.ConeGeometry(0.86, 0.82, 16), thatchMat);
+      hat.position.set(tx, 3.62, tz);
       t.add(tower, hat);
+      t.add(eave);
     });
+    // Rounded granary forms sit above the compact earthen towers.
+    const granary = new THREE.Mesh(new THREE.SphereGeometry(0.66, 18, 14), bancoMat);
+    granary.scale.set(1, 0.9, 1);
+    granary.position.set(0, 3.62, -1.36);
+    const granaryCap = new THREE.Mesh(new THREE.ConeGeometry(0.72, 0.54, 16), thatchMat);
+    granaryCap.position.set(0, 4.22, -1.36);
+    t.add(granary, granaryCap);
     t.scale.setScalar(scale);
-    t.position.set(x, -0.35, z);
+    t.position.set(x, -3.6, z);
     return t;
   };
   natitingou.add(createTata(-7.8, -12.8, 1.0));
@@ -629,7 +675,7 @@ export function buildAllMapProps(scene) {
   // Atacora mountain stones behind
   const mtnMat = new THREE.MeshStandardMaterial({ color: 0x6e5d52, roughness: 0.95 });
   const mtn1 = new THREE.Mesh(new THREE.ConeGeometry(9.5, 8.2, 7), mtnMat);
-  mtn1.position.set(0, 2.5, -24.0);
+  mtn1.position.set(0, 0.5, -24.0);
   natitingou.add(mtn1);
   // Clay pottery vase on table side
   natitingou.add(createCalabash(-8.3, 0.05, 2.5, 0.85, 0x9c5534));
@@ -918,6 +964,18 @@ export function buildAllMapProps(scene) {
     const crown = makeTreeCrown(0x254b35, 2.3, 0.78);
     crown.position.set(x, h - 2.5, z);
     kpassè.add(trunk, crown);
+    const rootMat = new THREE.MeshStandardMaterial({ color: 0x584631, roughness: 0.97 });
+    for (let r = 0; r < 4; r++) {
+      const angle = (r / 4) * Math.PI * 2;
+      const rootCurve = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(x, -3.25, z),
+        new THREE.Vector3(x + Math.cos(angle) * 0.72, -3.52, z + Math.sin(angle) * 0.72),
+        new THREE.Vector3(x + Math.cos(angle) * 1.5, -3.55, z + Math.sin(angle) * 1.5)
+      );
+      const root = new THREE.Mesh(new THREE.TubeGeometry(rootCurve, 10, 0.15, 6, false), rootMat);
+      root.castShadow = true;
+      kpassè.add(root);
+    }
     for (let i = 0; i < 3; i++) {
       const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65 + i * 0.12, 0), groveStone);
       stone.position.set(x + (i - 1) * 0.75, -3.25, z + 1.2);
@@ -975,7 +1033,7 @@ export function buildAllMapProps(scene) {
     },
     update(t) {
       if (animatedRefs.pirogue && ganvie.visible) {
-        animatedRefs.pirogue.position.y = 0.12 + Math.sin(t * 1.4) * 0.06;
+        animatedRefs.pirogue.position.y = -3.05 + Math.sin(t * 1.4) * 0.06;
         animatedRefs.pirogue.rotation.z = Math.sin(t * 1.1) * 0.04;
       }
       if (ouidah.visible || amazone.visible) {

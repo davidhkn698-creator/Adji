@@ -1,5 +1,5 @@
 /**
- * Catalog of 6 playable Beninese 3D Maps (Environments) & 6 Adji Boards
+ * Catalog of 9 playable Beninese 3D maps (environments) and Adji boards
  * Supports explicit selection or 'random' mode.
  */
 
