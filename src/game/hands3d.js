@@ -355,8 +355,17 @@ function createArmHand(skinHex, cuffHex, beadColors, isOpponent = false) {
     if (sleeveItem && typeof sleeveItem.color === 'number') {
       cuffMat.color.setHex(sleeveItem.color);
     }
-    if (nailItem && typeof nailItem.color === 'number') {
+    if (gender === 'homme') {
+      // Keep men's nails natural and matte, regardless of any previously selected polish.
+      nailMat.color.setHex(0xc6a996);
+      nailMat.roughness = 0.46;
+      nailMat.clearcoat = 0.16;
+      nailMat.clearcoatRoughness = 0.44;
+    } else if (nailItem && typeof nailItem.color === 'number') {
       nailMat.color.setHex(nailItem.color);
+      nailMat.roughness = 0.16;
+      nailMat.clearcoat = 0.9;
+      nailMat.clearcoatRoughness = 0.12;
     }
     if (braceletItem) {
       brassMat.color.setHex(braceletItem.metal || 0xd9a841);

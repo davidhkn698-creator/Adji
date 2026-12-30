@@ -387,7 +387,9 @@ function renderProfileUI() {
       { key: 'bracelet', label: 'Bracelets', items: HAND_ITEMS.bracelets },
       { key: 'ring', label: 'Bagues', items: HAND_ITEMS.rings },
       { key: 'sleeve', label: 'Pagnes / Manches', items: HAND_ITEMS.sleeves },
-      { key: 'nail', label: 'Ongles / Vernis', items: HAND_ITEMS.nails },
+      ...(profile.handCustom.gender === 'femme'
+        ? [{ key: 'nail', label: 'Ongles / Vernis', items: HAND_ITEMS.nails }]
+        : []),
     ];
     cats.forEach((cat) => {
       const h = document.createElement('div');
@@ -1014,6 +1016,7 @@ applySelectedThemes();
 
 // UI Buttons
 document.getElementById('btn-play').addEventListener('click', startNewGame);
+document.getElementById('btn-play-quick')?.addEventListener('click', startNewGame);
 document.getElementById('btn-rematch').addEventListener('click', () => {
   if (gameMode === 'online' && onlineConnected) onlineRoom.sendRematch();
   startNewGame();
@@ -1338,6 +1341,7 @@ document.getElementById('profile-name-input')?.addEventListener('input', (e) => 
 document.getElementById('btn-hand-homme')?.addEventListener('click', () => {
   audio.playTap();
   profile.handCustom.gender = 'homme';
+  profile.handCustom.nail = 'natural';
   saveProfile(profile);
   applyHandCustomTo3D();
   renderProfileUI();

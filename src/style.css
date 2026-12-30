@@ -1829,6 +1829,21 @@ body,
   gap: 3px;
 }
 
+.quick-play-btn {
+  flex-shrink: 0;
+  min-height: 48px;
+  padding: 11px 16px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  font-size: 14px;
+  box-shadow: 0 7px 20px rgba(201, 133, 21, 0.3);
+}
+
+.quick-play-btn span { font-size: 12px; letter-spacing: 0.09em; }
+
 /* Custom sleek thin scrollbar inside internal lists only */
 .scroll-list {
   max-height: 210px;
