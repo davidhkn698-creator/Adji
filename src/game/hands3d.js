@@ -37,12 +37,12 @@ function createSkinTextures(baseHex) {
   }
 
   // Fine skin micro-pores & delicate horizontal knuckle creases
-  for (let i = 0; i < 2400; i++) {
+  for (let i = 0; i < 4200; i++) {
     const x = Math.random() * size;
     const y = Math.random() * size;
     const v = Math.random() > 0.5 ? 148 : 108;
     bCtx.fillStyle = `rgb(${v},${v},${v})`;
-    bCtx.fillRect(x, y, 2, 2);
+    bCtx.fillRect(x, y, 1, 1);
   }
   for (let y = 24; y < size; y += 36) {
     dCtx.strokeStyle = `rgba(${Math.max(0, br - 30)},${Math.max(0, bg - 22)},${Math.max(0, bb - 18)},0.16)`;
@@ -63,6 +63,36 @@ function createSkinTextures(baseHex) {
   const bumpMap = new THREE.CanvasTexture(bump);
   map.colorSpace = THREE.SRGBColorSpace;
   return { map, bumpMap };
+}
+
+// Smooth palm shell with a narrow wrist, broad knuckle line and a softly tapered finger root.
+function createPalmGeometry() {
+  const rings = [
+    [-0.72, 0.32, 0.20], [-0.60, 0.39, 0.23], [-0.43, 0.46, 0.25],
+    [-0.20, 0.52, 0.26], [0.03, 0.58, 0.25], [0.25, 0.62, 0.23],
+    [0.43, 0.58, 0.20], [0.56, 0.49, 0.16],
+  ];
+  const around = 28;
+  const positions = [];
+  const indices = [];
+  for (const [z, halfWidth, halfThickness] of rings) {
+    for (let j = 0; j < around; j++) {
+      const a = (j / around) * Math.PI * 2;
+      positions.push(Math.cos(a) * halfWidth, 0.1 + Math.sin(a) * halfThickness, z);
+    }
+  }
+  for (let i = 0; i < rings.length - 1; i++) {
+    for (let j = 0; j < around; j++) {
+      const a = i * around + j;
+      const b = i * around + (j + 1) % around;
+      indices.push(a, b, a + around, b, b + around, a + around);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
 }
 
 /**
@@ -111,7 +141,7 @@ function createArmHand(skinHex, cuffHex, beadColors, isOpponent = false) {
   root.add(handGroup);
 
   // Forearm extending backward (-Z)
-  const forearmGeo = new THREE.CylinderGeometry(0.42, 0.56, 3.6, 18);
+  const forearmGeo = new THREE.CylinderGeometry(0.34, 0.47, 3.55, 28, 8, false);
   forearmGeo.rotateX(Math.PI / 2);
   const forearm = new THREE.Mesh(forearmGeo, skinMat);
   forearm.position.set(0, 0.18, -2.55);
@@ -120,7 +150,7 @@ function createArmHand(skinHex, cuffHex, beadColors, isOpponent = false) {
   handGroup.add(forearm);
 
   // Traditional woven pagne sleeve cuff
-  const sleeveGeo = new THREE.CylinderGeometry(0.58, 0.66, 1.5, 18);
+  const sleeveGeo = new THREE.CylinderGeometry(0.45, 0.51, 1.35, 24);
   sleeveGeo.rotateX(Math.PI / 2);
   const sleeve = new THREE.Mesh(sleeveGeo, cuffMat);
   sleeve.position.set(0, 0.2, -3.75);
@@ -129,14 +159,14 @@ function createArmHand(skinHex, cuffHex, beadColors, isOpponent = false) {
 
   // Royal brass bangle bracelet
   const bangle = new THREE.Mesh(
-    new THREE.TorusGeometry(0.45, 0.055, 10, 24),
+    new THREE.TorusGeometry(0.37, 0.04, 10, 28),
     brassMat
   );
   bangle.position.set(0, 0.18, -1.02);
   handGroup.add(bangle);
 
   // Decorative Beninese beaded bracelet ring
-  const beadGeo = new THREE.SphereGeometry(0.068, 10, 8);
+  const beadGeo = new THREE.SphereGeometry(0.052, 12, 10);
   const beadMats = [];
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
@@ -147,65 +177,56 @@ function createArmHand(skinHex, cuffHex, beadColors, isOpponent = false) {
     });
     beadMats.push(bMat);
     const bead = new THREE.Mesh(beadGeo, bMat);
-    bead.position.set(Math.cos(a) * 0.45, 0.18 + Math.sin(a) * 0.42, -0.84);
+    bead.position.set(Math.cos(a) * 0.37, 0.18 + Math.sin(a) * 0.35, -0.84);
     handGroup.add(bead);
   }
 
   // Subtle smooth wrist transition connecting palm into forearm
   const wrist = new THREE.Mesh(
-    new THREE.SphereGeometry(0.46, 16, 12),
+    new THREE.SphereGeometry(0.39, 24, 18),
     skinMat
   );
-  wrist.scale.set(1.06, 0.54, 1.18);
-  wrist.position.set(0, 0.11, -0.68);
+  wrist.scale.set(1.03, 0.57, 1.2);
+  wrist.position.set(0, 0.11, -0.67);
   handGroup.add(wrist);
 
   // Subtle dorsal tendon ridges across back of hand
   for (let i = 0; i < 4; i++) {
     const tx = -0.34 + i * 0.22;
-    const tendon = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.032, 0.62, 4, 8),
-      skinMat
-    );
+    const tendon = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.55, 4, 8), skinMat);
     tendon.rotation.x = Math.PI / 2;
-    tendon.position.set(tx, 0.23, -0.05);
+    tendon.position.set(tx, 0.285, 0.1);
+    tendon.scale.set(0.82, 1, 1);
     handGroup.add(tendon);
   }
 
   // Sculpted palm (slightly cupped)
-  const palmGeo = new THREE.BoxGeometry(1.06, 0.34, 1.18, 6, 3, 6);
-  const pPos = palmGeo.attributes.position;
-  for (let i = 0; i < pPos.count; i++) {
-    const x = pPos.getX(i);
-    const y = pPos.getY(i);
-    const z = pPos.getZ(i);
-    const r = Math.min(1, Math.hypot(x / 0.56, z / 0.62));
-    pPos.setY(i, y * (1 - 0.32 * r * r) - (x * x) * 0.15);
-  }
-  palmGeo.computeVertexNormals();
+  const palmGeo = createPalmGeometry();
   const palm = new THREE.Mesh(palmGeo, skinMat);
-  palm.position.set(0, 0.1, -0.08);
+  palm.position.set(0, 0, 0);
   palm.castShadow = true;
   palm.receiveShadow = true;
   handGroup.add(palm);
 
   // Articulated fingers (index, middle, ring, pinky) with 3 realistic phalanges each!
   const fingerSpecs = [
-    { x: -0.35, z: 0.45, l1: 0.34, l2: 0.24, l3: 0.20, r: 0.112 },
-    { x: -0.12, z: 0.49, l1: 0.38, l2: 0.26, l3: 0.22, r: 0.118 },
-    { x: 0.13, z: 0.46, l1: 0.35, l2: 0.25, l3: 0.20, r: 0.112 },
-    { x: 0.36, z: 0.39, l1: 0.28, l2: 0.20, l3: 0.17, r: 0.095 },
+    { x: -0.42, z: 0.43, spread: -0.05, l1: 0.36, l2: 0.25, l3: 0.20, r: 0.092 },
+    { x: -0.15, z: 0.49, spread: -0.02, l1: 0.40, l2: 0.28, l3: 0.22, r: 0.10 },
+    { x: 0.14, z: 0.47, spread: 0.03, l1: 0.37, l2: 0.26, l3: 0.21, r: 0.096 },
+    { x: 0.39, z: 0.39, spread: 0.08, l1: 0.30, l2: 0.21, l3: 0.17, r: 0.082 },
   ];
 
   const fingers = [];
   for (const spec of fingerSpecs) {
     const fPivot = new THREE.Group();
-    fPivot.position.set(spec.x, 0.11, spec.z);
+    fPivot.position.set(spec.x, 0.105, spec.z);
+    fPivot.rotation.y = spec.spread;
 
     // Proximal phalanx
     const seg1Geo = new THREE.CapsuleGeometry(spec.r, spec.l1 * 0.72, 6, 12);
     seg1Geo.rotateX(Math.PI / 2);
     const seg1 = new THREE.Mesh(seg1Geo, skinMat);
+    seg1.scale.set(0.92, 0.96, 1.04);
     seg1.position.z = spec.l1 * 0.5;
     seg1.castShadow = true;
     fPivot.add(seg1);
@@ -217,6 +238,7 @@ function createArmHand(skinHex, cuffHex, beadColors, isOpponent = false) {
     const seg2Geo = new THREE.CapsuleGeometry(spec.r * 0.9, spec.l2 * 0.68, 6, 12);
     seg2Geo.rotateX(Math.PI / 2);
     const seg2 = new THREE.Mesh(seg2Geo, skinMat);
+    seg2.scale.set(0.92, 0.95, 1.04);
     seg2.position.z = spec.l2 * 0.48;
     seg2.castShadow = true;
     mPivot.add(seg2);
@@ -228,6 +250,7 @@ function createArmHand(skinHex, cuffHex, beadColors, isOpponent = false) {
     const seg3Geo = new THREE.CapsuleGeometry(spec.r * 0.78, spec.l3 * 0.66, 6, 12);
     seg3Geo.rotateX(Math.PI / 2);
     const seg3 = new THREE.Mesh(seg3Geo, skinMat);
+    seg3.scale.set(0.9, 0.92, 1.02);
     seg3.position.z = spec.l3 * 0.45;
     seg3.castShadow = true;
     dPivot.add(seg3);
@@ -236,7 +259,8 @@ function createArmHand(skinHex, cuffHex, beadColors, isOpponent = false) {
     const nailGeo = new THREE.SphereGeometry(spec.r * 0.76, 12, 10);
     nailGeo.scale(0.95, 0.26, 1.32);
     const nail = new THREE.Mesh(nailGeo, nailMat);
-    nail.position.set(0, spec.r * 0.64, spec.l3 * 0.72);
+    nail.position.set(0, spec.r * 0.65, spec.l3 * 0.72);
+    nail.rotation.x = -0.08;
     dPivot.add(nail);
 
     mPivot.add(dPivot);
@@ -246,21 +270,29 @@ function createArmHand(skinHex, cuffHex, beadColors, isOpponent = false) {
   }
 
   // Sculpted thumb thenar pad + articulated thumb
-  const thenar = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), skinMat);
-  thenar.scale.set(1.1, 0.62, 1.35);
-  thenar.position.set(-0.36, 0.03, -0.1);
+  const thenar = new THREE.Mesh(new THREE.SphereGeometry(0.27, 20, 16), skinMat);
+  thenar.scale.set(0.88, 0.62, 1.42);
+  thenar.position.set(-0.39, 0.035, -0.1);
   handGroup.add(thenar);
 
   const thumbPivot = new THREE.Group();
-  thumbPivot.position.set(-0.56, 0.04, 0.08);
-  thumbPivot.rotation.set(0.22, -0.58, -0.35);
+  thumbPivot.position.set(-0.55, 0.04, 0.1);
+  thumbPivot.rotation.set(0.18, -0.52, -0.43);
 
-  const thGeo = new THREE.CapsuleGeometry(0.132, 0.46, 6, 12);
+  const thGeo = new THREE.CapsuleGeometry(0.118, 0.4, 8, 14);
   thGeo.rotateX(Math.PI / 2);
   const thMesh = new THREE.Mesh(thGeo, skinMat);
   thMesh.position.z = 0.28;
   thMesh.castShadow = true;
   thumbPivot.add(thMesh);
+  const thumbTip = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), skinMat);
+  thumbTip.scale.set(0.92, 0.9, 1.2);
+  thumbTip.position.set(0, 0, 0.53);
+  thumbPivot.add(thumbTip);
+  const thumbNail = new THREE.Mesh(new THREE.SphereGeometry(0.09, 14, 10), nailMat);
+  thumbNail.scale.set(0.9, 0.23, 1.1);
+  thumbNail.position.set(0, 0.09, 0.56);
+  thumbPivot.add(thumbNail);
   handGroup.add(thumbPivot);
 
   // Subtle royal ring on ring finger (customizable via Profil -> Ma Main!)
@@ -284,10 +316,11 @@ function createArmHand(skinHex, cuffHex, beadColors, isOpponent = false) {
   }
 
   // Sculpted knuckles ridge for lifelike silhouette
-  const knuckleGeo = new THREE.SphereGeometry(0.115, 10, 8);
+  const knuckleGeo = new THREE.SphereGeometry(0.094, 14, 10);
   fingerSpecs.forEach((spec) => {
     const kn = new THREE.Mesh(knuckleGeo, skinMat);
-    kn.position.set(spec.x, 0.14, spec.z - 0.02);
+    kn.position.set(spec.x, 0.205, spec.z - 0.025);
+    kn.scale.set(1.12, 0.55, 1.1);
     handGroup.add(kn);
   });
 
