@@ -899,6 +899,7 @@ document.querySelectorAll('.tab-btn').forEach((tab) => {
     tab.classList.add('active');
     const pane = document.querySelector(`.tab-pane[data-pane="${target}"]`);
     if (pane) pane.classList.add('active');
+    document.getElementById('btn-play-quick')?.classList.toggle('hidden', target === 'play');
   });
 });
 
@@ -1353,6 +1354,7 @@ document.getElementById('header-rank-pill')?.addEventListener('click', () => {
   document.querySelectorAll('.tab-pane').forEach((p) => p.classList.remove('active'));
   document.querySelector('.tab-btn[data-tab="stats"]')?.classList.add('active');
   document.querySelector('.tab-pane[data-pane="stats"]')?.classList.add('active');
+  document.getElementById('btn-play-quick')?.classList.remove('hidden');
 });
 
 document.getElementById('btn-hand-femme')?.addEventListener('click', () => {
