@@ -810,17 +810,20 @@ const onlineRoom = new OnlineRoom({
     startNewGame();
   },
   onTheme: (mapId, boardId) => {
+    if (!MAPS.some((map) => map.id === mapId) || !BOARDS.some((board) => board.id === boardId)) return;
     selectedMapId = mapId;
     selectedBoardId = boardId;
     syncChipUI();
     applySelectedThemes();
   },
   onMove: (pitIndex) => {
-    if (!busy && !state.gameOver) {
-      executeMove(pitIndex);
-    }
+    const localPlayer = onlineRole === 'guest' ? 1 : 0;
+    if (busy || state.gameOver || state.turn === localPlayer) return;
+    if (!getLegalMoves(state, state.turn).includes(pitIndex)) return;
+    executeMove(pitIndex);
   },
   onRematch: () => {
+    if (gameMode !== 'online' || !onlineConnected) return;
     startNewGame();
   },
   onDisconnect: () => {

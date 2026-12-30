@@ -16,11 +16,13 @@ export class OnlineRoom {
 
   generateCode() {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    let code = '';
-    for (let i = 0; i < 4; i++) {
-      code += chars[Math.floor(Math.random() * chars.length)];
+    const bytes = new Uint8Array(8);
+    if (globalThis.crypto?.getRandomValues) {
+      globalThis.crypto.getRandomValues(bytes);
+    } else {
+      for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
     }
-    return code;
+    return Array.from(bytes, (byte) => chars[byte & 31]).join('');
   }
 
   peerIdForCode(code) {
@@ -60,8 +62,8 @@ export class OnlineRoom {
 
   joinRoom(code) {
     const clean = (code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (clean.length < 3) {
-      this.callbacks.onError?.('Entrez un code de salon valide (ex. AB4K).');
+    if (clean.length !== 8) {
+      this.callbacks.onError?.('Entrez le code de salon complet (8 caractères).');
       return;
     }
 
@@ -90,7 +92,9 @@ export class OnlineRoom {
     conn.on('data', (msg) => {
       if (!msg || typeof msg !== 'object') return;
       if (msg.type === 'move') {
-        this.callbacks.onMove?.(msg.pitIndex);
+        if (Number.isInteger(msg.pitIndex) && msg.pitIndex >= 0 && msg.pitIndex < 12) {
+          this.callbacks.onMove?.(msg.pitIndex);
+        }
       } else if (msg.type === 'rematch') {
         this.callbacks.onRematch?.();
       } else if (msg.type === 'theme') {
