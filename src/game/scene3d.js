@@ -917,16 +917,20 @@ export class AdjiScene3D {
     this.applyCameraPreset(this.cameraMode, false);
     const endCamPos = this.targetCamPos.clone();
     const focus = new THREE.Vector3(...(MAP_INTRO_FOCUS[this.activeMapId] || [0, 1.2, -11]));
-    const startCam = this.camera.position.clone();
-    const wideCam = new THREE.Vector3(focus.x - 17, focus.y + 12, focus.z + 19);
-    const detailCam = new THREE.Vector3(focus.x + 13, focus.y + 7, focus.z + 11);
-    const cameraPath = new THREE.CatmullRomCurve3([startCam, wideCam, detailCam, endCamPos], false, 'centripetal');
+    const startCam = new THREE.Vector3(-24, 20, 23);
+    const wideCam = new THREE.Vector3(19, 17, 21);
+    const midCam = new THREE.Vector3(10, 14, 16);
+    const detailCam = new THREE.Vector3(5, 11.5, 12.5);
+    const cameraPath = new THREE.CatmullRomCurve3([startCam, wideCam, midCam, detailCam, endCamPos], false, 'centripetal');
     const targetPath = new THREE.CatmullRomCurve3([
-      this.controls.target.clone(),
-      focus.clone(),
-      focus.clone().lerp(new THREE.Vector3(0, 0.7, -1), 0.28),
+      new THREE.Vector3(0, 0.35, -6),
+      new THREE.Vector3(0, 0.8, -8),
+      focus.clone().lerp(new THREE.Vector3(0, 0.7, -2), 0.38),
+      new THREE.Vector3(0, 0.65, -1),
       new THREE.Vector3(0, 0.35, 0),
     ], false, 'centripetal');
+    this.camera.position.copy(startCam);
+    this.controls.target.copy(targetPath.getPoint(0));
 
     return new Promise((resolve) => {
       this.introState = {
@@ -1042,6 +1046,7 @@ export class AdjiScene3D {
     // Immediately pull ALL seeds cleanly into the palm (synced per-frame in animate(), zero jitter!)
     const heldInHand = new Set(carried);
     this.heldSeedsSync = { player, set: heldInHand };
+    this.callbacks.onSeedPickup?.(carried.length, player);
 
     // Lift closed fist carrying ALL seeds together
     originPos.y = this.boardTopWorldY + 0.8;

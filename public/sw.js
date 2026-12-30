@@ -17,6 +17,7 @@ const CORE_ASSETS = [
   '/benin-flag.png',
   '/seed-drop.wav',
   '/seed-capture.wav',
+  '/seed-pickup.mp3',
   '/ambience-drums-night.mp3',
   '/ambience-kalimba-loop.wav',
 /* __INJECT_ASSETS__ */

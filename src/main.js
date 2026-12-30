@@ -509,6 +509,10 @@ const scene3D = new AdjiScene3D(canvas, {
     audio.playSeedDrop();
     haptic(6);
   },
+  onSeedPickup: () => {
+    audio.playSeedPickup();
+    haptic(10);
+  },
   onCaptureBurst: (count, player) => {
     audio.playCapture(count);
     const label =

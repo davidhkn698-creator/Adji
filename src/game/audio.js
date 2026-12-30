@@ -11,6 +11,9 @@ class AdjiAudio {
     this.seedDropPending = 0;
     this.seedCaptureBuffer = null;
     this.seedCaptureLoadPromise = null;
+    this.seedPickupBuffer = null;
+    this.seedPickupLoadPromise = null;
+    this.seedPickupPending = 0;
     this.ambienceBuffers = [];
     this.ambienceLoadPromise = null;
     this.musicSource = null;
@@ -30,6 +33,7 @@ class AdjiAudio {
       this.ctx = new AudioCtx();
       this.loadSeedDrop();
       this.loadSeedCapture();
+      this.loadSeedPickup();
       this.loadAmbience();
     }
     if (this.ctx.state === 'suspended') {
@@ -80,6 +84,56 @@ class AdjiAudio {
         this.seedCaptureLoadPromise = null;
       });
     return this.seedCaptureLoadPromise;
+  }
+
+  loadSeedPickup() {
+    if (!this.ctx || this.seedPickupLoadPromise) return this.seedPickupLoadPromise;
+    const ctx = this.ctx;
+    this.seedPickupLoadPromise = fetch('/seed-pickup.mp3')
+      .then((response) => {
+        if (!response.ok) throw new Error('Could not load the seed pickup sound');
+        return response.arrayBuffer();
+      })
+      .then((bytes) => ctx.decodeAudioData(bytes))
+      .then((buffer) => {
+        this.seedPickupBuffer = buffer;
+        this.seedPickupLoadPromise = null;
+        const pending = this.seedPickupPending;
+        this.seedPickupPending = 0;
+        for (let i = 0; i < pending; i++) setTimeout(() => this.playSeedPickup(), i * 100);
+      })
+      .catch(() => {
+        this.seedPickupLoadPromise = null;
+        this.seedPickupPending = 0;
+      });
+    return this.seedPickupLoadPromise;
+  }
+
+  /** Play only the first second of the supplied pickup recording. */
+  playSeedPickup() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    if (!this.seedPickupBuffer) {
+      this.seedPickupPending++;
+      this.loadSeedPickup();
+      return;
+    }
+    const duration = Math.min(1, this.seedPickupBuffer.duration);
+    const now = ctx.currentTime;
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    source.buffer = this.seedPickupBuffer;
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(0.52, now + 0.025);
+    gain.gain.setValueAtTime(0.52, now + Math.max(0.03, duration - 0.09));
+    gain.gain.linearRampToValueAtTime(0, now + duration);
+    source.connect(gain);
+    gain.connect(ctx.destination);
+    source.start(now, 0, duration);
+    source.onended = () => {
+      source.disconnect();
+      gain.disconnect();
+    };
   }
 
   playSeedDrop() {
