@@ -1251,6 +1251,14 @@ export class AdjiScene3D {
 
   applyCameraPreset(mode = 'tactical', instant = false) {
     this.cameraMode = mode;
+    const isOverhead = mode === 'parallel' || mode === 'top';
+    // An overhead camera needs its screen-up axis along the board, not world Y.
+    // Reverse that axis for the guest so their own row stays at the bottom.
+    this.camera.up.set(
+      0,
+      isOverhead ? 0 : 1,
+      isOverhead ? (this.localPerspectivePlayer === 1 ? 1 : -1) : 0
+    );
     const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
     const isPortrait = aspect < 0.85;
 
