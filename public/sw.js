@@ -15,7 +15,7 @@ const CORE_ASSETS = [
   '/adji-icon-192.png',
   '/adji-icon-512.png',
   '/benin-flag.png',
-  '/seed-movement.wav',
+  '/seed-drop.wav',
   '/seed-capture.wav',
   '/ambience-drums-night.mp3',
   '/ambience-kalimba-loop.wav',

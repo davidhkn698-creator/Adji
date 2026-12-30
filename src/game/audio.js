@@ -6,10 +6,9 @@ class AdjiAudio {
   constructor() {
     this.ctx = null;
     this.enabled = true;
-    this.seedMoveBuffer = null;
-    this.seedMoveLoadPromise = null;
-    this.seedMoveCursor = 0;
-    this.seedMovePending = 0;
+    this.seedDropBuffer = null;
+    this.seedDropLoadPromise = null;
+    this.seedDropPending = 0;
     this.seedCaptureBuffer = null;
     this.seedCaptureLoadPromise = null;
     this.ambienceBuffers = [];
@@ -24,7 +23,7 @@ class AdjiAudio {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return null;
       this.ctx = new AudioCtx();
-      this.loadSeedMovement();
+      this.loadSeedDrop();
       this.loadSeedCapture();
       this.loadAmbience();
     }
@@ -34,29 +33,29 @@ class AdjiAudio {
     return this.ctx;
   }
 
-  loadSeedMovement() {
-    if (!this.ctx || this.seedMoveLoadPromise) return this.seedMoveLoadPromise;
+  loadSeedDrop() {
+    if (!this.ctx || this.seedDropLoadPromise) return this.seedDropLoadPromise;
     const ctx = this.ctx;
-    this.seedMoveLoadPromise = fetch('/seed-movement.wav')
+    this.seedDropLoadPromise = fetch('/seed-drop.wav')
       .then((response) => {
-        if (!response.ok) throw new Error('Could not load the seed movement sound');
+        if (!response.ok) throw new Error('Could not load the seed drop sound');
         return response.arrayBuffer();
       })
       .then((bytes) => ctx.decodeAudioData(bytes))
       .then((buffer) => {
-        this.seedMoveBuffer = buffer;
-        this.seedMoveLoadPromise = null;
-        const pending = this.seedMovePending;
-        this.seedMovePending = 0;
+        this.seedDropBuffer = buffer;
+        this.seedDropLoadPromise = null;
+        const pending = this.seedDropPending;
+        this.seedDropPending = 0;
         for (let i = 0; i < pending; i++) {
           setTimeout(() => this.playSeedDrop(), i * 110);
         }
       })
       .catch(() => {
-        this.seedMoveLoadPromise = null;
-        this.seedMovePending = 0;
+        this.seedDropLoadPromise = null;
+        this.seedDropPending = 0;
       });
-    return this.seedMoveLoadPromise;
+    return this.seedDropLoadPromise;
   }
 
   loadSeedCapture() {
@@ -81,25 +80,23 @@ class AdjiAudio {
   playSeedDrop() {
     const ctx = this.ensureContext();
     if (!ctx) return;
-    if (!this.seedMoveBuffer) {
-      this.seedMovePending++;
-      this.loadSeedMovement();
+    if (!this.seedDropBuffer) {
+      this.seedDropPending++;
+      this.loadSeedDrop();
       return;
     }
-    const duration = Math.min(0.2, this.seedMoveBuffer.duration);
-    const offset = this.seedMoveCursor;
-    this.seedMoveCursor = (offset + duration) % this.seedMoveBuffer.duration;
+    const duration = this.seedDropBuffer.duration;
     const now = ctx.currentTime;
     const source = ctx.createBufferSource();
     const gain = ctx.createGain();
-    source.buffer = this.seedMoveBuffer;
+    source.buffer = this.seedDropBuffer;
     gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(0.55, now + 0.008);
-    gain.gain.setValueAtTime(0.55, now + duration * 0.72);
+    gain.gain.linearRampToValueAtTime(0.42, now + 0.006);
+    gain.gain.setValueAtTime(0.42, now + duration * 0.76);
     gain.gain.linearRampToValueAtTime(0, now + duration);
     source.connect(gain);
     gain.connect(ctx.destination);
-    source.start(now, offset, duration);
+    source.start(now, 0, duration);
     source.stop(now + duration + 0.01);
     source.onended = () => {
       source.disconnect();
