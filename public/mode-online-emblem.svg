@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Duel en ligne">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="68%"><stop stop-color="#65401f"/><stop offset=".72" stop-color="#24150d"/><stop offset="1" stop-color="#100a07"/></radialGradient>
+    <linearGradient id="gold" x2=".8" y2="1"><stop stop-color="#ffe49a"/><stop offset=".48" stop-color="#d89a37"/><stop offset="1" stop-color="#75451a"/></linearGradient>
+  </defs>
+  <circle cx="50" cy="50" r="48" fill="url(#bg)" stroke="url(#gold)" stroke-width="3"/>
+  <circle cx="50" cy="50" r="39" fill="#21140e" stroke="#a96c28" stroke-width="1.5"/>
+  <path d="M25 52c0-8 6-14 14-14s14 6 14 14-6 14-14 14-14-6-14-14Z" fill="#0c5b3c" stroke="url(#gold)" stroke-width="2"/>
+  <path d="M47 48c3-6 6-9 10-9s7 3 10 9m-20 8c3 6 6 9 10 9s7-3 10-9" fill="none" stroke="url(#gold)" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="73" cy="52" r="11" fill="#7a2520" stroke="url(#gold)" stroke-width="2"/>
+  <circle cx="38" cy="52" r="4" fill="#f8dea0"/><circle cx="73" cy="52" r="4" fill="#f8dea0"/>
+  <circle cx="50" cy="15" r="2" fill="#f1c15e"/><circle cx="50" cy="85" r="2" fill="#f1c15e"/>
+</svg>

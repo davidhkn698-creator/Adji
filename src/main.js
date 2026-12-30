@@ -73,6 +73,52 @@ const btnUndo = document.getElementById('btn-undo');
 const pauseOverlay = document.getElementById('pause-overlay');
 const btnResumeSaved = document.getElementById('btn-resume-saved');
 
+function initNewYearCountdown() {
+  const banner = document.getElementById('new-year-banner');
+  const message = document.getElementById('new-year-message');
+  const clock = document.getElementById('new-year-clock');
+  if (!banner || !message || !clock) return;
+
+  const newYear = new Date(2027, 0, 1, 0, 0, 0, 0);
+  const celebrationEnds = new Date(2027, 0, 2, 0, 0, 0, 0);
+  const pad = (number) => String(number).padStart(2, '0');
+
+  const update = () => {
+    const now = new Date();
+    const remaining = newYear.getTime() - now.getTime();
+
+    if (remaining > 0) {
+      const totalSeconds = Math.floor(remaining / 1000);
+      const days = Math.floor(totalSeconds / 86400);
+      const hours = Math.floor((totalSeconds % 86400) / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+      message.textContent = 'Nouvel an 2027 dans';
+      clock.textContent = days > 0
+        ? `${days} j ${pad(hours)}:${pad(minutes)}:${pad(seconds)}`
+        : `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+      return true;
+    }
+
+    if (now < celebrationEnds) {
+      banner.classList.add('is-celebrating');
+      message.textContent = 'Bonne année 2027 !';
+      clock.textContent = '✨';
+      return true;
+    }
+
+    banner.hidden = true;
+    return false;
+  };
+
+  if (!update()) return;
+  const timer = window.setInterval(() => {
+    if (!update()) window.clearInterval(timer);
+  }, 1000);
+}
+
+initNewYearCountdown();
+
 let chronoInterval = null;
 let chronoFastInterval = null;
 let chronoSeconds = 15;
