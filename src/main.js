@@ -870,25 +870,35 @@ const inputRoomCode = document.getElementById('input-room-code');
 const btnCreateRoom = document.getElementById('btn-create-room');
 const btnJoinRoom = document.getElementById('btn-join-room');
 
-const ONLINE_START_DELAY_MS = 1800;
+const ONLINE_START_DELAY_MS = 2600;
 
-function scheduleOnlineMatchStart() {
+function scheduleOnlineMatchStart(hostStartAt = Date.now() + ONLINE_START_DELAY_MS, guestOffsetMs = 0) {
   if (onlineStartPending || onlineMatchActive || !onlineConnected) return;
   onlineStartPending = true;
   onlineStatusEl.textContent = 'La partie démarre dans un instant…';
+  const localStartAt = hostStartAt + guestOffsetMs;
   window.setTimeout(() => {
     onlineStartPending = false;
     if (!onlineConnected) return;
     onlineMatchActive = true;
     gameMode = 'online';
     startNewGame({ forceNew: true });
-  }, ONLINE_START_DELAY_MS);
+  }, Math.max(0, localStartAt - Date.now()));
 }
 
-function beginOnlineMatch() {
+async function beginOnlineMatch() {
   if (!onlineConnected || onlineRole !== 'host' || onlineStartPending || onlineMatchActive) return;
-  onlineRoom.sendStart();
-  scheduleOnlineMatchStart();
+  onlineStartPending = true;
+  onlineStatusEl.textContent = 'Synchronisation des deux appareils…';
+  await onlineRoom.syncClock();
+  if (!onlineConnected) {
+    onlineStartPending = false;
+    return;
+  }
+  const hostStartAt = Date.now() + ONLINE_START_DELAY_MS;
+  onlineRoom.sendStart(hostStartAt);
+  onlineStartPending = false;
+  scheduleOnlineMatchStart(hostStartAt);
 }
 
 const onlineRoom = new OnlineRoom({
@@ -927,13 +937,11 @@ const onlineRoom = new OnlineRoom({
     executeMove(pitIndex);
   },
   onRematch: () => {
-    if (!onlineConnected || !onlineRole) return;
-    gameMode = 'online';
-    scheduleOnlineMatchStart();
+    if (onlineConnected && onlineRole === 'host') beginOnlineMatch();
   },
-  onStart: () => {
+  onStart: (msg) => {
     if (onlineRole !== 'guest') return;
-    scheduleOnlineMatchStart();
+    scheduleOnlineMatchStart(msg.startAt, msg.clockOffsetMs || 0);
   },
   onDisconnect: () => {
     onlineConnected = false;
@@ -1147,16 +1155,16 @@ document.getElementById('btn-play').addEventListener('click', startNewGame);
 document.getElementById('btn-play-quick')?.addEventListener('click', startNewGame);
 document.getElementById('btn-rematch').addEventListener('click', () => {
   if (gameMode === 'online' && onlineConnected) {
-    onlineRoom.sendRematch();
-    scheduleOnlineMatchStart();
+    if (onlineRole === 'host') beginOnlineMatch();
+    else onlineRoom.sendRematch();
     return;
   }
   startNewGame({ forceNew: true });
 });
 document.getElementById('btn-restart-mini').addEventListener('click', () => {
   if (gameMode === 'online' && onlineConnected) {
-    onlineRoom.sendRematch();
-    scheduleOnlineMatchStart();
+    if (onlineRole === 'host') beginOnlineMatch();
+    else onlineRoom.sendRematch();
     return;
   }
   startNewGame({ forceNew: true });

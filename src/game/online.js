@@ -12,6 +12,12 @@ export class OnlineRoom {
     this.conn = null;
     this.role = null; // 'host' | 'guest'
     this.roomCode = '';
+    this.peerClockOffsetMs = 0;
+    this.clockSyncTimers = [];
+    this.clockSyncTimeout = null;
+    this.clockSyncResolve = null;
+    this.clockPongCount = 0;
+    this.bestClockRttMs = Infinity;
   }
 
   generateCode() {
@@ -98,13 +104,24 @@ export class OnlineRoom {
       } else if (msg.type === 'rematch') {
         this.callbacks.onRematch?.();
       } else if (msg.type === 'start') {
-        this.callbacks.onStart?.();
+        this.callbacks.onStart?.(msg);
+      } else if (msg.type === 'clock-ping' && this.role === 'guest') {
+        const guestReceivedAt = Date.now();
+        conn.send({
+          type: 'clock-pong',
+          hostSentAt: msg.hostSentAt,
+          guestReceivedAt,
+          guestSentAt: Date.now(),
+        });
+      } else if (msg.type === 'clock-pong' && this.role === 'host') {
+        this.handleClockPong(msg);
       } else if (msg.type === 'theme') {
         this.callbacks.onTheme?.(msg.mapId, msg.boardId);
       }
     });
 
     conn.on('close', () => {
+      this.finishClockSync();
       this.callbacks.onDisconnect?.();
     });
 
@@ -131,13 +148,61 @@ export class OnlineRoom {
     }
   }
 
-  sendStart() {
+  sendStart(startAt = Date.now() + 2200) {
     if (this.conn && this.conn.open) {
-      this.conn.send({ type: 'start' });
+      this.conn.send({
+        type: 'start',
+        startAt,
+        clockOffsetMs: this.peerClockOffsetMs,
+      });
     }
   }
 
+  async syncClock() {
+    if (this.role !== 'host' || !this.conn?.open) return;
+    this.peerClockOffsetMs = 0;
+    this.bestClockRttMs = Infinity;
+    this.clockPongCount = 0;
+    this.clockSyncTimers.forEach((timer) => clearTimeout(timer));
+    this.clockSyncTimers = [];
+    clearTimeout(this.clockSyncTimeout);
+
+    await new Promise((resolve) => {
+      this.clockSyncResolve = resolve;
+      for (let i = 0; i < 5; i++) {
+        const timer = setTimeout(() => {
+          if (!this.conn?.open) return this.finishClockSync();
+          this.conn.send({ type: 'clock-ping', hostSentAt: Date.now() });
+        }, i * 120);
+        this.clockSyncTimers.push(timer);
+      }
+      this.clockSyncTimeout = setTimeout(() => this.finishClockSync(), 1300);
+    });
+  }
+
+  handleClockPong(msg) {
+    if (![msg.hostSentAt, msg.guestReceivedAt, msg.guestSentAt].every(Number.isFinite)) return;
+    const hostReceivedAt = Date.now();
+    const roundTripMs = (hostReceivedAt - msg.hostSentAt) - (msg.guestSentAt - msg.guestReceivedAt);
+    if (Number.isFinite(roundTripMs) && roundTripMs >= 0 && roundTripMs < this.bestClockRttMs) {
+      this.bestClockRttMs = roundTripMs;
+      this.peerClockOffsetMs = ((msg.guestReceivedAt - msg.hostSentAt) + (msg.guestSentAt - hostReceivedAt)) / 2;
+    }
+    this.clockPongCount += 1;
+    if (this.clockPongCount >= 5) this.finishClockSync();
+  }
+
+  finishClockSync() {
+    clearTimeout(this.clockSyncTimeout);
+    this.clockSyncTimers.forEach((timer) => clearTimeout(timer));
+    this.clockSyncTimers = [];
+    const resolve = this.clockSyncResolve;
+    this.clockSyncResolve = null;
+    resolve?.();
+  }
+
   close() {
+    this.finishClockSync();
     try {
       this.conn?.close();
     } catch {}
