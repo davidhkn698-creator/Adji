@@ -672,6 +672,7 @@ btnSkipIntro?.addEventListener('click', () => {
 });
 
 async function startNewGame() {
+  scene3D.setLocalPerspectivePlayer(gameMode === 'online' && onlineRole === 'guest' ? 1 : 0);
   audio.ensureContext();
   audio.playTap();
   audio.startMusic();

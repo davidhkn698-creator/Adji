@@ -83,6 +83,7 @@ export class AdjiScene3D {
       80
     );
     this.cameraMode = 'tactical'; // 'tactical' | 'cinema'
+    this.localPerspectivePlayer = 0;
     this.targetCamPos = new THREE.Vector3();
     this.isLerpingCam = false;
 
@@ -916,17 +917,17 @@ export class AdjiScene3D {
     this.isLerpingCam = false;
     this.applyCameraPreset(this.cameraMode, false);
     const endCamPos = this.targetCamPos.clone();
-    const focus = new THREE.Vector3(...(MAP_INTRO_FOCUS[this.activeMapId] || [0, 1.2, -11]));
-    const startCam = new THREE.Vector3(-24, 20, 23);
-    const wideCam = new THREE.Vector3(19, 17, 21);
-    const midCam = new THREE.Vector3(10, 14, 16);
-    const detailCam = new THREE.Vector3(5, 11.5, 12.5);
+    const focus = this.toLocalPerspective(new THREE.Vector3(...(MAP_INTRO_FOCUS[this.activeMapId] || [0, 1.2, -11])));
+    const startCam = this.toLocalPerspective(new THREE.Vector3(-24, 20, 23));
+    const wideCam = this.toLocalPerspective(new THREE.Vector3(19, 17, 21));
+    const midCam = this.toLocalPerspective(new THREE.Vector3(10, 14, 16));
+    const detailCam = this.toLocalPerspective(new THREE.Vector3(5, 11.5, 12.5));
     const cameraPath = new THREE.CatmullRomCurve3([startCam, wideCam, midCam, detailCam, endCamPos], false, 'centripetal');
     const targetPath = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0.35, -6),
-      new THREE.Vector3(0, 0.8, -8),
-      focus.clone().lerp(new THREE.Vector3(0, 0.7, -2), 0.38),
-      new THREE.Vector3(0, 0.65, -1),
+      this.toLocalPerspective(new THREE.Vector3(0, 0.35, -6)),
+      this.toLocalPerspective(new THREE.Vector3(0, 0.8, -8)),
+      focus.clone().lerp(this.toLocalPerspective(new THREE.Vector3(0, 0.7, -2)), 0.38),
+      this.toLocalPerspective(new THREE.Vector3(0, 0.65, -1)),
       new THREE.Vector3(0, 0.35, 0),
     ], false, 'centripetal');
     this.camera.position.copy(startCam);
@@ -957,6 +958,18 @@ export class AdjiScene3D {
 
   setHandStyle(style) {
     this.hands?.setStyle(style);
+  }
+
+  setLocalPerspectivePlayer(player) {
+    this.localPerspectivePlayer = player === 1 ? 1 : 0;
+  }
+
+  toLocalPerspective(point) {
+    if (this.localPerspectivePlayer === 1) {
+      point.x *= -1;
+      point.z *= -1;
+    }
+    return point;
   }
 
   applyHandCustomization(customPayload) {
@@ -1275,6 +1288,8 @@ export class AdjiScene3D {
       // Tactical golden-angle view showing every pit clearly
       this.targetCamPos.set(0, isPortrait ? 14.2 : 10.4, isPortrait ? dist * 0.54 : dist * 0.6);
     }
+
+    this.toLocalPerspective(this.targetCamPos);
 
     if (instant) {
       this.camera.position.copy(this.targetCamPos);
