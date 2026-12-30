@@ -216,6 +216,7 @@ let aiLevel = 'apprenti'; // 'apprenti' | 'ancien' | 'roi'
 let onlineRole = null; // 'host' (player 0) | 'guest' (player 1)
 let onlineConnected = false;
 let onlineMatchActive = false;
+let onlineStartPending = false;
 let selectedMapId = 'abomey'; // map id or 'random'
 let selectedBoardId = 'iroko'; // board id or 'random'
 let activeMap = MAPS[0];
@@ -673,6 +674,21 @@ btnSkipIntro?.addEventListener('click', () => {
 });
 
 async function startNewGame({ forceNew = false } = {}) {
+  if (!forceNew && gameMode === 'online' && !onlineMatchActive) {
+    if (!onlineConnected) {
+      onlineStatusEl.textContent = onlineRole
+        ? 'En attente de la connexion de l’adversaire…'
+        : 'Créez un salon ou rejoignez celui de votre adversaire avant de jouer en ligne.';
+      return;
+    }
+    if (onlineRole === 'guest') {
+      onlineStatusEl.textContent = 'Vous êtes connecté. En attente du lancement par l’hôte…';
+      return;
+    }
+    beginOnlineMatch();
+    return;
+  }
+
   // A live online game survives menu visits and mode browsing. Starting from
   // the menu returns to that game; only an explicit new online connection or
   // a completed/forfeited match may create a fresh state.
@@ -854,6 +870,27 @@ const inputRoomCode = document.getElementById('input-room-code');
 const btnCreateRoom = document.getElementById('btn-create-room');
 const btnJoinRoom = document.getElementById('btn-join-room');
 
+const ONLINE_START_DELAY_MS = 1800;
+
+function scheduleOnlineMatchStart() {
+  if (onlineStartPending || onlineMatchActive || !onlineConnected) return;
+  onlineStartPending = true;
+  onlineStatusEl.textContent = 'La partie démarre dans un instant…';
+  window.setTimeout(() => {
+    onlineStartPending = false;
+    if (!onlineConnected) return;
+    onlineMatchActive = true;
+    gameMode = 'online';
+    startNewGame({ forceNew: true });
+  }, ONLINE_START_DELAY_MS);
+}
+
+function beginOnlineMatch() {
+  if (!onlineConnected || onlineRole !== 'host' || onlineStartPending || onlineMatchActive) return;
+  onlineRoom.sendStart();
+  scheduleOnlineMatchStart();
+}
+
 const onlineRoom = new OnlineRoom({
   onStatus: (msg) => {
     onlineStatusEl.textContent = msg;
@@ -865,9 +902,12 @@ const onlineRoom = new OnlineRoom({
   onConnected: (role) => {
     onlineRole = role;
     onlineConnected = true;
-    onlineMatchActive = true;
+    onlineMatchActive = false;
+    onlineStartPending = false;
     gameMode = 'online';
-    onlineStatusEl.textContent = 'Adversaire connecté ! Lancement…';
+    onlineStatusEl.textContent = role === 'host'
+      ? 'Invité connecté ! Appuyez sur Jouer pour lancer la partie.'
+      : 'Connecté au salon. En attente du lancement par l’hôte…';
     if (role === 'host') {
       onlineRoom.sendTheme(activeMap.id, activeBoard.id);
     }
@@ -890,8 +930,11 @@ const onlineRoom = new OnlineRoom({
   onRematch: () => {
     if (!onlineConnected || !onlineRole) return;
     gameMode = 'online';
-    onlineMatchActive = true;
-    startNewGame({ forceNew: true });
+    scheduleOnlineMatchStart();
+  },
+  onStart: () => {
+    if (onlineRole !== 'guest') return;
+    scheduleOnlineMatchStart();
   },
   onDisconnect: () => {
     onlineConnected = false;
@@ -1104,11 +1147,19 @@ applySelectedThemes();
 document.getElementById('btn-play').addEventListener('click', startNewGame);
 document.getElementById('btn-play-quick')?.addEventListener('click', startNewGame);
 document.getElementById('btn-rematch').addEventListener('click', () => {
-  if (gameMode === 'online' && onlineConnected) onlineRoom.sendRematch();
+  if (gameMode === 'online' && onlineConnected) {
+    onlineRoom.sendRematch();
+    scheduleOnlineMatchStart();
+    return;
+  }
   startNewGame({ forceNew: true });
 });
 document.getElementById('btn-restart-mini').addEventListener('click', () => {
-  if (gameMode === 'online' && onlineConnected) onlineRoom.sendRematch();
+  if (gameMode === 'online' && onlineConnected) {
+    onlineRoom.sendRematch();
+    scheduleOnlineMatchStart();
+    return;
+  }
   startNewGame({ forceNew: true });
 });
 

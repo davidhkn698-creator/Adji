@@ -97,6 +97,8 @@ export class OnlineRoom {
         }
       } else if (msg.type === 'rematch') {
         this.callbacks.onRematch?.();
+      } else if (msg.type === 'start') {
+        this.callbacks.onStart?.();
       } else if (msg.type === 'theme') {
         this.callbacks.onTheme?.(msg.mapId, msg.boardId);
       }
@@ -126,6 +128,12 @@ export class OnlineRoom {
   sendRematch() {
     if (this.conn && this.conn.open) {
       this.conn.send({ type: 'rematch' });
+    }
+  }
+
+  sendStart() {
+    if (this.conn && this.conn.open) {
+      this.conn.send({ type: 'start' });
     }
   }
 
