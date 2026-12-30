@@ -15,7 +15,7 @@ class AdjiAudio {
     this.ambienceLoadPromise = null;
     this.musicSource = null;
     this.musicGain = null;
-    this.musicVolume = 0.42;
+    this.musicVolume = 0.30;
     try {
       const savedVolume = Number(localStorage.getItem('adji_music_volume_v1'));
       if (Number.isFinite(savedVolume)) this.musicVolume = Math.max(0, Math.min(1, savedVolume));
