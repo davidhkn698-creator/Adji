@@ -15,9 +15,9 @@ const CORE_ASSETS = [
   '/adji-icon-192.png',
   '/adji-icon-512.png',
   '/benin-flag.png',
-  '/mode-apprenti-emblem.png',
-  '/mode-ancien-emblem.png',
-  '/mode-roi-emblem.png',
+  '/mode-apprenti-emblem.jpg',
+  '/mode-ancien-emblem.jpg',
+  '/mode-roi-emblem.jpg',
   '/mode-duel-emblem.svg',
   '/mode-online-emblem.svg',
   '/mode-chrono-emblem.svg',
@@ -75,19 +75,21 @@ self.addEventListener('fetch', (event) => {
 
   // App launch / navigation: serve cached shell instantly when offline
   if (req.mode === 'navigate') {
+    const refresh = fetch(req).then(async (res) => {
+      if (res && res.ok) {
+        const copy = res.clone();
+        const cache = await caches.open(CACHE_NAME);
+        await cache.put('/index.html', copy);
+      }
+      return res;
+    });
+    event.waitUntil(refresh.catch(() => {}));
     event.respondWith(
-      caches.match('/index.html', { ignoreSearch: true }).then((cached) => {
-        const net = fetch(req)
-          .then((res) => {
-            if (res && res.ok) {
-              const copy = res.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy));
-            }
-            return res;
-          })
-          .catch(() => cached || caches.match('/'));
-        return navigator.onLine ? net : cached || net;
-      })
+      caches.match('/index.html', { ignoreSearch: true }).then((cached) =>
+        // Return the cached shell immediately; update it in the background.
+        // This avoids a slow mobile network blocking an installed app launch.
+        cached || refresh.catch(() => caches.match('/'))
+      )
     );
     return;
   }

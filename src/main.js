@@ -1477,15 +1477,17 @@ if ('serviceWorker' in navigator) {
 
   const getInstallInstructions = () => {
     const ua = navigator.userAgent;
-    const isIOS = /iPhone|iPad|iPod/i.test(ua);
+    const isIOS = /iPhone|iPad|iPod/i.test(ua) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const isAndroid = /Android/i.test(ua);
-    const isEdge = /Edg\//i.test(ua);
+    const isSamsungInternet = /SamsungBrowser/i.test(ua);
+    const isEdge = /EdgA?\//i.test(ua) || /EdgiOS/i.test(ua);
     const isFirefox = /Firefox\//i.test(ua);
     const isSafari = /Safari/i.test(ua) && !/Chrome|Chromium|CriOS|Edg\//i.test(ua);
 
-    if (isIOS && isSafari) return {
-      intro: 'Dans Safari sur iPhone ou iPad :',
-      steps: ['Touchez le bouton Partager (carré avec une flèche).', 'Choisissez « Sur l’écran d’accueil », puis « Ajouter ».'],
+    if (isIOS) return {
+      intro: 'Sur iPhone ou iPad :',
+      steps: ['Ouvrez le menu Partager ou le menu du navigateur.', 'Choisissez « Sur l’écran d’accueil », puis touchez « Ajouter ».'],
     };
     if (isSafari && !isIOS) return {
       intro: 'Dans Safari sur Mac :',
@@ -1495,9 +1497,17 @@ if ('serviceWorker' in navigator) {
       intro: 'Dans Firefox sur Android :',
       steps: ['Ouvrez le menu ⋮ de Firefox.', 'Touchez « Installer » ou « Ajouter à l’écran d’accueil ».'],
     };
+    if (isAndroid && isSamsungInternet) return {
+      intro: 'Dans Samsung Internet sur Android :',
+      steps: ['Touchez le menu ☰ ou ⋮ dans la barre du bas.', 'Choisissez « Ajouter une page à » puis « Écran d’accueil », ou « Installer l’application » si cette option apparaît.', 'Confirmez avec « Ajouter » ou « Installer ».'],
+    };
+    if (isAndroid && isEdge) return {
+      intro: 'Dans Microsoft Edge sur Android :',
+      steps: ['Ouvrez le menu ⋯ en bas de l’écran.', 'Touchez « Ajouter au téléphone » ou « Installer l’application ».', 'Confirmez l’ajout sur l’écran d’accueil.'],
+    };
     if (isAndroid) return {
-      intro: 'Dans le menu de votre navigateur :',
-      steps: ['Ouvrez le menu ⋮.', 'Choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil ».'],
+      intro: 'Dans Chrome ou un navigateur Android compatible :',
+      steps: ['Ouvrez le menu ⋮.', 'Touchez « Installer l’application » ou « Ajouter à l’écran d’accueil ».', 'Si l’option manque, essayez Chrome ou Samsung Internet et ouvrez ADJI depuis son adresse HTTPS.'],
     };
     if (isEdge) return {
       intro: 'Dans Microsoft Edge sur PC :',
