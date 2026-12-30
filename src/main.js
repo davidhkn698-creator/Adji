@@ -1499,7 +1499,7 @@ if ('serviceWorker' in navigator) {
     };
     if (isAndroid && isSamsungInternet) return {
       intro: 'Dans Samsung Internet sur Android :',
-      steps: ['Touchez le menu ☰ ou ⋮ dans la barre du bas.', 'Choisissez « Ajouter une page à » puis « Écran d’accueil », ou « Installer l’application » si cette option apparaît.', 'Confirmez avec « Ajouter » ou « Installer ».'],
+      steps: ['Si une icône « + » apparaît dans la barre d’adresse, touchez-la puis confirmez l’installation.', 'Si elle n’apparaît pas, le menu → « Ajouter une page à » → « Écran d’accueil » crée un raccourci. Pour installer ADJI comme application, ouvrez la même adresse HTTPS dans Chrome et choisissez « Installer ».'],
     };
     if (isAndroid && isEdge) return {
       intro: 'Dans Microsoft Edge sur Android :',
