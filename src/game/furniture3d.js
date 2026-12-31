@@ -8,6 +8,7 @@ import { createWoodTextures, createPagneTextures, createDahomeyBrassTexture } fr
  * - Ground plane sits at y = -3.6 where table & bench legs firmly rest.
  */
 export const GROUND_Y = -3.6;
+export const TABLETOP_Y = -0.02;
 
 function createCarvedLeg(height, topR, botR, woodMat, brassMat) {
   const g = new THREE.Group();
@@ -206,7 +207,7 @@ export function buildTraditionalTableAndBenches(scene) {
   const tableW = 18.6;
   const tableD = 10.2;
   const topThickness = 0.44;
-  const topCenterY = -0.02 - topThickness * 0.5; // Upper face aligns exactly at y = -0.02
+  const topCenterY = TABLETOP_Y - topThickness * 0.5; // Upper face aligns with the tabletop surface
 
   // Main solid hardwood slab
   const tabletop = new THREE.Mesh(

@@ -14,7 +14,7 @@ import { simulateMove } from './adjiRules.js';
 import { HandsController } from './hands3d.js';
 import { buildAllMapProps } from './mapProps3d.js';
 import { createMapGroundTextures } from './groundTextures.js';
-import { buildTraditionalTableAndBenches, GROUND_Y } from './furniture3d.js';
+import { buildTraditionalTableAndBenches, GROUND_Y, TABLETOP_Y } from './furniture3d.js';
 import { MAPS } from './themes.js';
 
 // Board dimensions (world units)
@@ -884,9 +884,11 @@ export class AdjiScene3D {
       const row = Math.floor(index / 3);
       const col = index % 3;
       const rowCount = Math.min(3, ids.length - row * 3);
-      const x = (col - (rowCount - 1) / 2) * 3;
-      const z = row === 0 ? 2.02 : -2.02;
-      const surfaceY = this.boardTopWorldY + 0.018;
+      // Display trophies on the surrounding iroko tabletop, in clear front and
+      // back rows outside the raised game board footprint (12.6 × 4.6 units).
+      const x = (col - (rowCount - 1) / 2) * 4;
+      const z = row === 0 ? 3.08 : -3.08;
+      const surfaceY = TABLETOP_Y;
       const brass = new THREE.MeshStandardMaterial({ color: 0xc89a45, metalness: 0.78, roughness: 0.24 });
       const darkWood = new THREE.MeshStandardMaterial({ color: 0x342319, metalness: 0.08, roughness: 0.52 });
       const base = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.075, 0.36), darkWood);
