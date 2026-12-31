@@ -265,6 +265,13 @@ function getPlayerNameForSide(playerIndex) {
   return playerIndex === 0 ? getLocalPlayerName() : 'Joueur 2';
 }
 
+function getGameModeLabel() {
+  if (gameMode === 'ai') return levelLabel(aiLevel);
+  if (gameMode === 'online') return 'Duel en ligne';
+  if (gameMode === 'chrono') return 'Chrono';
+  return 'Duel local';
+}
+
 function updateStatsUI() {
   document.getElementById('stat-wins').textContent = stats.wins;
   document.getElementById('stat-streak').textContent = stats.streak;
@@ -1571,11 +1578,12 @@ document.getElementById('btn-save-victory-poster')?.addEventListener('click', as
   const feedback = document.getElementById('share-feedback');
   button.disabled = true;
   try {
-    const opponentName = gameMode === 'ai' ? levelLabel(aiLevel) : getPlayerNameForSide(1);
     const blob = await buildShareCardBlob(
       state.stores[0],
       state.stores[1],
-      opponentName,
+      getPlayerNameForSide(0),
+      getPlayerNameForSide(1),
+      getGameModeLabel(),
       Math.max(state.maxCapture[0], state.maxCapture[1])
     );
     if (!blob) throw new Error('Poster PNG unavailable');
@@ -1600,7 +1608,7 @@ document.getElementById('btn-save-victory-poster')?.addEventListener('click', as
 });
 
 // Viral Share Button (Generates a branded PNG card with live 3D board snapshot!)
-async function buildShareCardBlob(p0, p1, opponentName, maxCap) {
+async function buildShareCardBlob(p0, p1, p0Name, p1Name, modeLabel, maxCap) {
   const c = document.createElement('canvas');
   c.width = 1080;
   c.height = 1080;
@@ -1668,18 +1676,22 @@ async function buildShareCardBlob(p0, p1, opponentName, maxCap) {
   ctx.lineWidth = 2;
   ctx.stroke();
 
+  ctx.fillStyle = '#eab338';
+  ctx.font = '700 22px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillText(`MODE : ${modeLabel.toUpperCase()}`, 540, 795, 760);
+
   ctx.fillStyle = '#c8b699';
-  ctx.font = '700 24px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText(gameMode === 'ai' ? 'VOUS' : 'JOUEUR 1', 330, 812);
-  ctx.fillText(opponentName.toUpperCase(), 750, 812);
+  ctx.font = '700 21px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillText(p0Name.toUpperCase(), 330, 842, 350);
+  ctx.fillText(p1Name.toUpperCase(), 750, 842, 350);
 
   ctx.fillStyle = '#ffd96a';
-  ctx.font = '800 84px Georgia, serif';
-  ctx.fillText(`${p0}`, 330, 902);
-  ctx.fillText(`${p1}`, 750, 902);
+  ctx.font = '800 72px Georgia, serif';
+  ctx.fillText(`${p0}`, 330, 920);
+  ctx.fillText(`${p1}`, 750, 920);
   ctx.fillStyle = '#c8b699';
-  ctx.font = '700 44px sans-serif';
-  ctx.fillText('—', 540, 892);
+  ctx.font = '700 40px sans-serif';
+  ctx.fillText('—', 540, 910);
 
   // Footer CTA
   ctx.fillStyle = '#eab338';
@@ -1692,16 +1704,15 @@ async function buildShareCardBlob(p0, p1, opponentName, maxCap) {
 document.getElementById('btn-share').addEventListener('click', async () => {
   const p0 = state.stores[0];
   const p1 = state.stores[1];
-  const opponentName = gameMode === 'ai' ? levelLabel(aiLevel) : 'Joueur 2';
+  const p0Name = getPlayerNameForSide(0);
+  const p1Name = getPlayerNameForSide(1);
+  const modeLabel = getGameModeLabel();
   const maxCap = Math.max(state.maxCapture[0], state.maxCapture[1]);
-  const text =
-    gameMode === 'ai'
-      ? `🇧🇯 Adji Bénin — Score final : ${p0} - ${p1} contre ${opponentName} ! Ma meilleure rafle : ${state.maxCapture[0]} graines. Qui peut me battre ? 👑`
-      : `🇧🇯 Adji Bénin — Duel royal terminé : ${p0} - ${p1} ! Viens jouer au jeu traditionnel du Bénin ! 👑`;
+  const text = `🇧🇯 Adji Bénin — ${p0Name} ${p0} - ${p1} ${p1Name} (${modeLabel}) ! Meilleure rafle : ${maxCap} graines. Viens jouer à l’Adji ! 👑`;
 
   const feedback = document.getElementById('share-feedback');
   try {
-    const blob = await buildShareCardBlob(p0, p1, opponentName, maxCap);
+    const blob = await buildShareCardBlob(p0, p1, p0Name, p1Name, modeLabel, maxCap);
     if (blob) {
       const file = new File([blob], 'adji-benin-score.png', { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
