@@ -880,6 +880,10 @@ export class AdjiScene3D {
     });
     group.clear();
     const ids = nextIds.slice(0, 6);
+    const cropAspect = {
+      t_seed: 120 / 145, t_rafle: 105 / 145, t_win: 175 / 150,
+      t_amazone: 80 / 162, t_ancien: 70 / 170, t_roi: 105 / 170,
+    };
     ids.forEach((id, index) => {
       const row = Math.floor(index / 3);
       const col = index % 3;
@@ -889,15 +893,18 @@ export class AdjiScene3D {
       const x = (col - (rowCount - 1) / 2) * 4;
       const z = row === 0 ? 3.08 : -3.08;
       const surfaceY = TABLETOP_Y;
+      const imageHeight = 1.08;
+      const imageWidth = Math.min(1.15, imageHeight * (cropAspect[id] || 0.8));
+      const pedestalWidth = Math.max(0.86, imageWidth + 0.18);
       const brass = new THREE.MeshStandardMaterial({ color: 0xc89a45, metalness: 0.78, roughness: 0.24 });
       const darkWood = new THREE.MeshStandardMaterial({ color: 0x342319, metalness: 0.08, roughness: 0.52 });
-      const base = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.075, 0.36), darkWood);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(pedestalWidth, 0.1, 0.5), darkWood);
       base.position.set(x, surfaceY + 0.038, z);
       base.castShadow = true;
       base.receiveShadow = true;
       group.add(base);
-      const inlay = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.018, 0.38), brass);
-      inlay.position.set(x, surfaceY + 0.082, z);
+      const inlay = new THREE.Mesh(new THREE.BoxGeometry(pedestalWidth + 0.025, 0.018, 0.52), brass);
+      inlay.position.set(x, surfaceY + 0.09, z);
       group.add(inlay);
 
       const texture = this.createTrophyCutoutTexture(id);
@@ -910,8 +917,8 @@ export class AdjiScene3D {
           depthWrite: false,
           toneMapped: false,
         });
-        const artifact = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.67), imageMaterial);
-        artifact.position.set(x, surfaceY + 0.43, z + (row === 0 ? 0.17 : -0.17));
+        const artifact = new THREE.Mesh(new THREE.PlaneGeometry(imageWidth, imageHeight), imageMaterial);
+        artifact.position.set(x, surfaceY + 0.63, z + (row === 0 ? 0.24 : -0.24));
         artifact.rotation.y = row === 0 ? 0 : Math.PI;
         group.add(artifact);
       }
