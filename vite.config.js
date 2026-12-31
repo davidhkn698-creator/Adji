@@ -25,6 +25,10 @@ function offlinePrecachePlugin() {
           }
         }
       }
+      // Public files keep their stable root URLs and must also work offline.
+      if (fs.existsSync(path.join(distDir, 'trophy-awards.jpg'))) {
+        assetUrls.push('/trophy-awards.jpg');
+      }
 
       const version = `adji-offline-${Date.now()}`;
       let sw = fs.readFileSync(swPath, 'utf-8');

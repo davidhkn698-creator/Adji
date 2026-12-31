@@ -766,12 +766,89 @@ body,
   margin-bottom: 3px;
 }
 
+.trophy-art {
+  display: block;
+  flex: 0 0 auto;
+  background-image: url('/trophy-awards.jpg');
+  background-repeat: no-repeat;
+  background-size: 200% 300%;
+  background-color: #f7f4eb;
+  border: 1px solid rgba(234, 179, 56, .38);
+  border-radius: 8px;
+  box-shadow: 0 2px 9px rgba(0,0,0,.35);
+}
+
+.trophy-art[data-trophy="t_seed"] { background-position: 0 0; }
+.trophy-art[data-trophy="t_rafle"] { background-position: 100% 0; }
+.trophy-art[data-trophy="t_win"] { background-position: 0 50%; }
+.trophy-art[data-trophy="t_amazone"] { background-position: 100% 50%; }
+.trophy-art[data-trophy="t_ancien"] { background-position: 0 100%; }
+.trophy-art[data-trophy="t_roi"] { background-position: 100% 100%; }
+
+.trophy-art-card { width: 72px; height: 48px; margin: 0 auto 4px; }
+.trophy-art-picker { width: 60px; height: 42px; }
+.trophy-lock { display: block; font-size: 20px; margin: 5px 0 7px; }
+
 .trophy-tile strong {
   display: block;
   font-size: 9px;
   color: var(--cream);
   line-height: 1.15;
 }
+
+.trophy-decor-editor {
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid rgba(234, 179, 56, 0.24);
+  border-radius: 12px;
+  background: linear-gradient(145deg, rgba(47, 29, 15, 0.82), rgba(17, 14, 10, 0.9));
+}
+
+.trophy-map-label {
+  display: block;
+  color: var(--cream);
+  font-size: 10px;
+  margin: 7px 0 4px;
+}
+
+.trophy-map-select {
+  width: 100%;
+  color: var(--cream);
+  background: #1e1710;
+  border: 1px solid rgba(234, 179, 56, 0.4);
+  border-radius: 8px;
+  padding: 8px;
+}
+
+.trophy-decor-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 7px;
+}
+
+.trophy-decor-btn {
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 7px 4px;
+  color: var(--cream);
+  background: rgba(255,255,255,.045);
+  border: 1px solid rgba(255,255,255,.11);
+  border-radius: 9px;
+  font-size: 9px;
+}
+
+.trophy-decor-btn.placed {
+  border-color: rgba(234,179,56,.75);
+  background: rgba(234,179,56,.14);
+}
+
+.trophy-decor-btn.locked { opacity: .48; }
+.trophy-decor-icon { font-size: 19px; }
+.trophy-decor-btn small { font-size: 8px; opacity: .75; }
+.trophy-decor-note { margin: 7px 0 0; color: rgba(255,239,207,.62); font-size: 9px; }
 
 .hand-gender-row {
   display: grid;

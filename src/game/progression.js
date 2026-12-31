@@ -185,6 +185,7 @@ export function createDefaultProfile() {
     ownedBoards: [],
     ownedMaps: [],
     ownedItems: [],
+    trophyDecorations: {},
     handCustom: {
       gender: 'homme', // 'homme' | 'femme'
       bracelet: 'beads',
@@ -206,6 +207,9 @@ export function loadProfile() {
         ...p,
         handCustom: { ...def.handCustom, ...(p.handCustom || {}) },
         claimedChallenges: Array.isArray(p.claimedChallenges) ? p.claimedChallenges : [],
+        trophyDecorations: p.trophyDecorations && typeof p.trophyDecorations === 'object' && !Array.isArray(p.trophyDecorations)
+          ? p.trophyDecorations
+          : {},
       };
     }
   } catch {}

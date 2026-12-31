@@ -222,6 +222,7 @@ let onlineMatchActive = false;
 let onlineStartPending = false;
 let selectedMapId = 'abomey'; // map id or 'random'
 let selectedBoardId = 'iroko'; // board id or 'random'
+let selectedTrophyMapId = 'abomey';
 let activeMap = MAPS[0];
 let activeBoard = BOARDS[0];
 let state = createInitialState();
@@ -335,6 +336,7 @@ function renderShopUI() {
           profile.ownedMaps = [...(profile.ownedMaps || []), entry.id];
           selectedMapId = entry.id;
           scene3D.applyMapTheme(MAPS.find((m) => m.id === entry.id));
+          syncTrophiesForMap(entry.id);
         } else if (entry.type === 'skill') {
           profile.ownedItems = [...(profile.ownedItems || []), entry.uid];
         } else {
@@ -423,10 +425,11 @@ function renderProfileUI() {
       const el = document.createElement('div');
       el.className = `trophy-tile ${ok ? 'unlocked' : ''}`;
       el.title = t.desc;
-      el.innerHTML = `<span>${ok ? t.icon : '🔒'}</span><strong>${t.title}</strong>`;
+      el.innerHTML = `${ok ? `<span class="trophy-art trophy-art-card" data-trophy="${t.id}" role="img" aria-label="${t.title}"></span>` : '<span class="trophy-lock">🔒</span>'}<strong>${t.title}</strong>`;
       trGrid.appendChild(el);
     });
   }
+  renderTrophyDecorationUI();
 
   // Render True Story Chapters
   const stList = document.getElementById('story-list');
@@ -490,6 +493,48 @@ function renderProfileUI() {
       hList.appendChild(row);
     });
   }
+}
+
+function renderTrophyDecorationUI() {
+  const mapSelect = document.getElementById('trophy-decor-map');
+  const list = document.getElementById('trophy-decor-list');
+  if (!mapSelect || !list) return;
+
+  mapSelect.innerHTML = MAPS.map((map) =>
+    `<option value="${map.id}">${map.icon} ${map.name}</option>`
+  ).join('');
+  if (!MAPS.some((map) => map.id === selectedTrophyMapId)) selectedTrophyMapId = MAPS[0].id;
+  mapSelect.value = selectedTrophyMapId;
+
+  const placed = Array.isArray(profile.trophyDecorations?.[selectedTrophyMapId])
+    ? profile.trophyDecorations[selectedTrophyMapId]
+    : [];
+  list.innerHTML = '';
+  TROPHIES.forEach((t) => {
+    const unlocked = t.unlock(profile);
+    const isPlaced = placed.includes(t.id);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `trophy-decor-btn ${isPlaced ? 'placed' : ''} ${unlocked ? '' : 'locked'}`;
+    btn.disabled = !unlocked;
+    btn.innerHTML = `${unlocked ? `<span class="trophy-art trophy-art-picker" data-trophy="${t.id}" role="img" aria-label="${t.title}"></span>` : '<span class="trophy-lock">🔒</span>'}<span>${t.title}</span><small>${unlocked ? (isPlaced ? 'Retirer du décor' : 'Placer sur cette carte') : t.desc}</small>`;
+    btn.addEventListener('click', () => {
+      if (!unlocked) return;
+      const next = new Set(placed);
+      if (next.has(t.id)) next.delete(t.id);
+      else next.add(t.id);
+      profile.trophyDecorations = { ...(profile.trophyDecorations || {}), [selectedTrophyMapId]: [...next] };
+      saveProfile(profile);
+      scene3D.setTrophyDecorations(selectedTrophyMapId, [...next]);
+      renderTrophyDecorationUI();
+    });
+    list.appendChild(btn);
+  });
+  scene3D.setTrophyDecorations(selectedTrophyMapId, placed);
+}
+
+function syncTrophiesForMap(mapId) {
+  scene3D.setTrophyDecorations(mapId, profile.trophyDecorations?.[mapId] || []);
 }
 
 function recordProgressionMatch(wonByP0, isDraw) {
@@ -696,6 +741,7 @@ function applySelectedThemes() {
   activeMap = resolveChoice(MAPS, selectedMapId);
   activeBoard = resolveChoice(BOARDS, selectedBoardId);
   scene3D.applyMapTheme(activeMap);
+  syncTrophiesForMap(activeMap.id);
   scene3D.applyBoardTheme(activeBoard);
 }
 
@@ -1146,6 +1192,7 @@ MAPS.forEach((m) => {
     selectedMapId = m.id;
     syncChipUI();
     scene3D.applyMapTheme(m);
+    syncTrophiesForMap(m.id);
   });
   mapChipsEl.appendChild(btn);
 });
@@ -1176,6 +1223,7 @@ btnRandMap.addEventListener('click', () => {
   selectedMapId = 'random';
   syncChipUI();
   scene3D.applyMapTheme(resolveChoice(MAPS, 'random'));
+  syncTrophiesForMap(scene3D.currentMapTheme.id);
 });
 
 btnRandBoard.addEventListener('click', () => {
@@ -1568,6 +1616,11 @@ document.querySelectorAll('.subtab-btn').forEach((btn) => {
     btn.classList.add('active');
     document.querySelector(`.subtab-pane[data-subpane="${target}"]`)?.classList.add('active');
   });
+});
+
+document.getElementById('trophy-decor-map')?.addEventListener('change', (event) => {
+  selectedTrophyMapId = event.target.value;
+  renderTrophyDecorationUI();
 });
 
 document.getElementById('profile-name-input')?.addEventListener('input', (e) => {

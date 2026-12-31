@@ -139,6 +139,9 @@ export function getLegalMoves(state, player = state.turn) {
  */
 export function applyMove(state, pitIndex) {
   const player = state.turn;
+  // Keep every caller (human input, AI, replay or online event) on the same
+  // must-feed and own-side rules. A non-empty pit alone is not always legal.
+  if (!getLegalMoves(state, player).includes(pitIndex)) return null;
   const sim = simulateMove(state.pits, player, pitIndex);
   if (!sim) return null;
 
@@ -257,6 +260,7 @@ function minimax(state, depth, alpha, beta, maximizing) {
  * - 'roi': fierce Abomey master (depth 6)
  */
 export function chooseAIMove(state, level = 'ancien') {
+  if (state.gameOver || state.turn !== 1) return null;
   const legal = getLegalMoves(state, 1);
   if (legal.length === 0) return null;
   if (legal.length === 1) return legal[0];
