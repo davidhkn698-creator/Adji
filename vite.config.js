@@ -45,4 +45,9 @@ function offlinePrecachePlugin() {
 
 export default defineConfig({
   plugins: [offlinePrecachePlugin()],
+  build: {
+    // Ship a compact production bundle without source-map files.
+    minify: 'esbuild',
+    sourcemap: false,
+  },
 });
