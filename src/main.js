@@ -1395,15 +1395,28 @@ document.getElementById('btn-resume')?.addEventListener('click', resumeMatch);
 btnResumeSaved?.addEventListener('click', resumeMatch);
 
 let resumeMusicAfterVisibility = false;
+function pauseMusicWhenLeavingPage() {
+  // Mobile browsers can keep Web Audio running while the page is backgrounded.
+  // Remember whether it was actually playing so a manually paused game stays paused.
+  if (!audio.musicPaused) {
+    resumeMusicAfterVisibility = audio.enabled;
+    if (resumeMusicAfterVisibility) audio.pauseMusic();
+  }
+}
+
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
-    resumeMusicAfterVisibility = hasActiveMatch && !isPaused && audio.enabled;
-    if (resumeMusicAfterVisibility) audio.pauseMusic();
-  } else if (resumeMusicAfterVisibility && hasActiveMatch && !isPaused) {
+    pauseMusicWhenLeavingPage();
+  } else if (resumeMusicAfterVisibility && !isPaused) {
     resumeMusicAfterVisibility = false;
     audio.resumeMusic();
+  } else {
+    resumeMusicAfterVisibility = false;
   }
 });
+
+// Covers browser/app transitions where pagehide fires before visibilitychange.
+window.addEventListener('pagehide', pauseMusicWhenLeavingPage);
 
 document.getElementById('btn-pause-restart')?.addEventListener('click', () => {
   if (onlineMatchActive && onlineConnected && hasActiveMatch && !state.gameOver) {
