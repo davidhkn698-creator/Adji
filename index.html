@@ -101,7 +101,7 @@
         <div class="hud-top">
           <div class="score-card opponent" id="score-card-p1">
             <div class="score-avatar">
-              <span id="p1-avatar">👑</span>
+              <img id="p1-avatar" src="/mode-apprenti-emblem.jpg" alt="Emblème du mode Apprenti" width="38" height="38" decoding="async" />
             </div>
             <div class="score-meta">
               <span class="score-name" id="p1-name">Roi d'Abomey</span>
@@ -413,14 +413,16 @@
                 </div>
 
                 <div class="subtab-pane" data-subpane="trophies">
-                  <div class="trophies-grid" id="trophies-grid"></div>
                   <section class="trophy-decor-editor" aria-label="Décoration des cartes avec les trophées">
                     <div class="custom-cat-title">Décorer une carte avec vos trophées</div>
+                    <p class="trophy-decor-help">Choisissez un lieu, puis touchez un trophée pour le placer ou le retirer.</p>
                     <label class="trophy-map-label" for="trophy-decor-map">Lieu à décorer</label>
                     <select id="trophy-decor-map" class="trophy-map-select"></select>
                     <div id="trophy-decor-list" class="trophy-decor-list"></div>
                     <p class="trophy-decor-note">Les trophées placés apparaissent dans le décor de leur carte.</p>
                   </section>
+                  <div class="custom-cat-title trophy-gallery-title">Collection de trophées</div>
+                  <div class="trophies-grid" id="trophies-grid"></div>
                 </div>
 
                 <div class="subtab-pane" data-subpane="story">

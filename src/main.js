@@ -239,6 +239,13 @@ function levelLabel(level) {
   return "Roi d'Abomey";
 }
 
+function setOpponentAvatar(src, label) {
+  const avatar = document.getElementById('p1-avatar');
+  if (!avatar) return;
+  if (avatar.getAttribute('src') !== src) avatar.src = src;
+  avatar.alt = `Emblème du mode ${label}`;
+}
+
 function updateStatsUI() {
   document.getElementById('stat-wins').textContent = stats.wins;
   document.getElementById('stat-streak').textContent = stats.streak;
@@ -517,6 +524,7 @@ function renderTrophyDecorationUI() {
     btn.type = 'button';
     btn.className = `trophy-decor-btn ${isPlaced ? 'placed' : ''} ${unlocked ? '' : 'locked'}`;
     btn.disabled = !unlocked;
+    btn.setAttribute('aria-pressed', String(isPlaced));
     btn.innerHTML = `${unlocked ? `<span class="trophy-art trophy-art-picker" data-trophy="${t.id}" role="img" aria-label="${t.title}"></span>` : '<span class="trophy-lock">🔒</span>'}<span>${t.title}</span><small>${unlocked ? (isPlaced ? 'Retirer du décor' : 'Placer sur cette carte') : t.desc}</small>`;
     btn.addEventListener('click', () => {
       if (!unlocked) return;
@@ -681,8 +689,7 @@ function updateHUD() {
   if (gameMode === 'ai') {
     p0NameEl.textContent = 'Vous';
     p1NameEl.textContent = levelLabel(aiLevel);
-    document.getElementById('p1-avatar').textContent =
-      aiLevel === 'roi' ? '👑' : aiLevel === 'ancien' ? '🪵' : '🌿';
+    setOpponentAvatar(`/mode-${aiLevel}-emblem.jpg`, levelLabel(aiLevel));
     p0StatusEl.textContent = isP0Turn ? 'Votre tour' : 'En attente';
     p1StatusEl.textContent = !isP0Turn ? 'Réfléchit…' : 'En attente';
     turnTextEl.textContent = isP0Turn ? 'À vous de jouer' : `${levelLabel(aiLevel)} joue…`;
@@ -691,14 +698,14 @@ function updateHUD() {
     const isMyTurn = state.turn === myPlayer;
     p0NameEl.textContent = myPlayer === 0 ? 'Vous (Hôte)' : 'Adversaire';
     p1NameEl.textContent = myPlayer === 1 ? 'Vous (Invité)' : 'Adversaire';
-    document.getElementById('p1-avatar').textContent = '🌐';
+    setOpponentAvatar('/mode-online-emblem.svg', 'En ligne');
     p0StatusEl.textContent = isP0Turn ? 'Joue…' : 'En attente';
     p1StatusEl.textContent = !isP0Turn ? 'Joue…' : 'En attente';
     turnTextEl.textContent = isMyTurn ? 'À vous de jouer !' : 'Tour de l’adversaire…';
   } else {
     p0NameEl.textContent = 'Joueur 1';
     p1NameEl.textContent = 'Joueur 2';
-    document.getElementById('p1-avatar').textContent = '🪘';
+    setOpponentAvatar(gameMode === 'chrono' ? '/mode-chrono-emblem.svg' : '/mode-duel-emblem.svg', gameMode === 'chrono' ? 'Chrono' : 'Duel local');
     p0StatusEl.textContent = isP0Turn ? 'Rangée du bas' : 'En attente';
     p1StatusEl.textContent = !isP0Turn ? 'Rangée du haut' : 'En attente';
     turnTextEl.textContent = isP0Turn ? 'Tour : Joueur 1' : 'Tour : Joueur 2';
