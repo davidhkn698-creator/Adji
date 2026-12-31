@@ -1082,7 +1082,6 @@ const onlineRoom = new OnlineRoom({
     onlineMatchActive = false;
     onlineStartPending = false;
     gameMode = 'online';
-    onlineOpponentName = 'Adversaire';
     onlineRoom.sendPlayerName(getLocalPlayerName());
     onlineStatusEl.textContent = role === 'host'
       ? 'Invité connecté ! Appuyez sur Jouer pour lancer la partie.'
@@ -1159,6 +1158,7 @@ btnCreateRoom.addEventListener('click', () => {
     showCombo('HORS CONNEXION', 'Internet requis pour le mode En ligne');
     return;
   }
+  onlineOpponentName = 'Adversaire';
   onlineRoom.createRoom();
 });
 
@@ -1169,6 +1169,7 @@ btnJoinRoom.addEventListener('click', () => {
     showCombo('HORS CONNEXION', 'Internet requis pour le mode En ligne');
     return;
   }
+  onlineOpponentName = 'Adversaire';
   onlineRoom.joinRoom(inputRoomCode.value);
 });
 
