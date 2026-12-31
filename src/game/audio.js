@@ -19,6 +19,10 @@ class AdjiAudio {
     this.musicSource = null;
     this.musicGain = null;
     this.musicVolume = 0.25;
+    this.musicPaused = false;
+    this.musicBuffer = null;
+    this.musicOffset = 0;
+    this.musicStartedAt = 0;
   }
 
   ensureContext() {
@@ -172,7 +176,7 @@ class AdjiAudio {
     })).then((buffers) => {
       this.ambienceBuffers = buffers;
       this.ambienceLoadPromise = null;
-      if (this.enabled) this.startMusic();
+      if (this.enabled && !this.musicPaused) this.startMusic();
     }).catch(() => {
       this.ambienceLoadPromise = null;
     });
@@ -190,17 +194,22 @@ class AdjiAudio {
 
   /** Choose an ambience recording at random, then choose again when it ends. */
   startMusic() {
-    if (!this.enabled || this.musicSource) return;
+    if (!this.enabled || this.musicPaused || this.musicSource) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
     if (!this.ambienceBuffers.length) {
       this.loadAmbience();
       return;
     }
-    const index = Math.floor(Math.random() * this.ambienceBuffers.length);
+    if (!this.musicBuffer || this.musicOffset >= this.musicBuffer.duration) {
+      const index = Math.floor(Math.random() * this.ambienceBuffers.length);
+      this.musicBuffer = this.ambienceBuffers[index];
+      this.musicOffset = 0;
+    }
     const source = ctx.createBufferSource();
     const gain = ctx.createGain();
-    source.buffer = this.ambienceBuffers[index];
+    source.buffer = this.musicBuffer;
+    const offset = Math.max(0, Math.min(this.musicOffset, source.buffer.duration - 0.001));
     gain.gain.setValueAtTime(0, ctx.currentTime);
     gain.gain.linearRampToValueAtTime(0.38 * this.musicVolume, ctx.currentTime + 0.8);
     source.connect(gain);
@@ -211,11 +220,44 @@ class AdjiAudio {
       gain.disconnect();
       this.musicSource = null;
       this.musicGain = null;
+      this.musicBuffer = null;
+      this.musicOffset = 0;
       this.startMusic();
     };
-    source.start();
+    source.start(0, offset);
+    this.musicOffset = offset;
+    this.musicStartedAt = ctx.currentTime - offset;
     this.musicSource = source;
     this.musicGain = gain;
+  }
+
+  pauseMusic() {
+    this.musicPaused = true;
+    if (!this.musicSource || !this.ctx) return;
+
+    const source = this.musicSource;
+    const gain = this.musicGain;
+    this.musicOffset = Math.min(
+      this.musicBuffer?.duration || 0,
+      Math.max(0, this.ctx.currentTime - this.musicStartedAt)
+    );
+    this.musicSource = null;
+    this.musicGain = null;
+    source.onended = null;
+    const now = this.ctx.currentTime;
+    gain?.gain.cancelScheduledValues(now);
+    gain?.gain.setTargetAtTime(0, now, 0.025);
+    try { source.stop(now + 0.12); } catch {}
+    source.onended = () => {
+      source.disconnect();
+      gain?.disconnect();
+    };
+  }
+
+  resumeMusic() {
+    if (!this.enabled) return;
+    this.musicPaused = false;
+    this.startMusic();
   }
 
   setMusicVolume(value) {

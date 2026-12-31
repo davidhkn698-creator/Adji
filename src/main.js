@@ -705,7 +705,7 @@ async function startNewGame({ forceNew = false } = {}) {
   scene3D.setLocalPerspectivePlayer(gameMode === 'online' && onlineRole === 'guest' ? 1 : 0);
   audio.ensureContext();
   audio.playTap();
-  audio.startMusic();
+  audio.resumeMusic();
   applySelectedThemes();
 
   state = createInitialState();
@@ -1173,6 +1173,7 @@ document.getElementById('btn-restart-mini').addEventListener('click', () => {
 function openPauseMenu() {
   if (state.gameOver || !hasActiveMatch) return;
   audio.playTap();
+  audio.pauseMusic();
   isPaused = true;
   document.getElementById('pause-p0-name').textContent = gameMode === 'ai' ? 'Vous' : 'Joueur 1';
   document.getElementById('pause-p1-name').textContent =
@@ -1195,6 +1196,7 @@ function resumeMatch() {
     onlinePanel.classList.remove('hidden');
   }
   audio.playTap();
+  audio.resumeMusic();
   isPaused = false;
   pauseOverlay?.classList.add('hidden');
   menuOverlay.classList.add('hidden');
@@ -1213,6 +1215,17 @@ function resumeMatch() {
 document.getElementById('btn-pause')?.addEventListener('click', openPauseMenu);
 document.getElementById('btn-resume')?.addEventListener('click', resumeMatch);
 btnResumeSaved?.addEventListener('click', resumeMatch);
+
+let resumeMusicAfterVisibility = false;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    resumeMusicAfterVisibility = hasActiveMatch && !isPaused && audio.enabled;
+    if (resumeMusicAfterVisibility) audio.pauseMusic();
+  } else if (resumeMusicAfterVisibility && hasActiveMatch && !isPaused) {
+    resumeMusicAfterVisibility = false;
+    audio.resumeMusic();
+  }
+});
 
 document.getElementById('btn-pause-restart')?.addEventListener('click', () => {
   if (onlineMatchActive && onlineConnected && hasActiveMatch && !state.gameOver) {
@@ -1236,7 +1249,10 @@ document.getElementById('btn-pause-menu')?.addEventListener('click', () => {
 
 document.getElementById('btn-menu').addEventListener('click', () => {
   audio.playTap();
-  if (hasActiveMatch && !state.gameOver) isPaused = true;
+  if (hasActiveMatch && !state.gameOver) {
+    isPaused = true;
+    audio.pauseMusic();
+  }
   hud.classList.add('hidden');
   victoryOverlay.classList.add('hidden');
   pauseOverlay?.classList.add('hidden');
