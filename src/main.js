@@ -1564,6 +1564,40 @@ btnUndo.addEventListener('click', () => {
   updateHUD();
 });
 
+// Save a branded victory poster to the device's normal downloads/photos flow.
+document.getElementById('btn-save-victory-poster')?.addEventListener('click', async (event) => {
+  const button = event.currentTarget;
+  const feedback = document.getElementById('share-feedback');
+  button.disabled = true;
+  try {
+    const opponentName = gameMode === 'ai' ? levelLabel(aiLevel) : getPlayerNameForSide(1);
+    const blob = await buildShareCardBlob(
+      state.stores[0],
+      state.stores[1],
+      opponentName,
+      Math.max(state.maxCapture[0], state.maxCapture[1])
+    );
+    if (!blob) throw new Error('Poster PNG unavailable');
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `adji-affiche-victoire-${new Date().toISOString().slice(0, 10)}.png`;
+    link.hidden = true;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+    feedback.textContent = 'Affiche enregistrée dans les téléchargements de votre appareil.';
+  } catch {
+    feedback.textContent = 'Impossible de créer l’affiche. Réessayez.';
+  } finally {
+    button.disabled = false;
+    feedback.classList.remove('hidden');
+    window.setTimeout(() => feedback.classList.add('hidden'), 3200);
+  }
+});
+
 // Viral Share Button (Generates a branded PNG card with live 3D board snapshot!)
 async function buildShareCardBlob(p0, p1, opponentName, maxCap) {
   const c = document.createElement('canvas');
