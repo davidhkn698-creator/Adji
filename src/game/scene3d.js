@@ -858,7 +858,12 @@ export class AdjiScene3D {
 
     const x = center.x + (col - 0.5) * 0.38 + (layer % 2 ? 0.07 : -0.07);
     const z = center.z + (row - 2) * 0.44 + ((col + layer) % 2 ? 0.06 : -0.06);
-    const y = center.y + 0.15 + layer * 0.205;
+    const bowlRadius = Math.min(0.98, Math.hypot((x - center.x) / STORE_RX, (z - center.z) / STORE_RZ));
+    const bowlCurve = Math.max(0, Math.cos(bowlRadius * Math.PI * 0.5));
+    const bowlFloorY = this.boardTopWorldY - Math.pow(bowlCurve, 0.85) * STORE_DEPTH;
+    // Sink the bottom of each seed slightly into the carved surface so the
+    // collection well reads as a real bowl instead of a floating seed tray.
+    const y = bowlFloorY + 0.135 - 0.045 + layer * 0.205;
     return new THREE.Vector3(x, y, z);
   }
 
@@ -1329,7 +1334,10 @@ export class AdjiScene3D {
   triggerCoinFlip() {
     if (!this.flipCoin) return;
     this.flipCoin.visible = true;
-    this.flipCoin.position.set(0, 1.4, 0);
+    this.flipCoin.position.set(0, 2.35, 0);
+    this.flipCoin.rotation.set(0.18, 0.25, -0.2);
+    this.flipCoinBaseRotation = this.flipCoin.rotation.clone();
+    this.flipCoin.scale.setScalar(2);
     this.coinFlipTime = 0;
   }
 
@@ -1642,12 +1650,37 @@ export class AdjiScene3D {
     // Animate royal golden coin flip at start of match
     if (this.flipCoin && this.coinFlipTime >= 0) {
       this.coinFlipTime += dt;
-      const dur = 1.15;
-      const u = Math.min(1, this.coinFlipTime / dur);
-      this.flipCoin.position.y = 1.4 + Math.sin(u * Math.PI) * 3.8;
-      this.flipCoin.rotation.x += dt * 16 * (1 - u * 0.45);
-      this.flipCoin.rotation.z += dt * 5;
-      if (u >= 1) {
+      const shellBaseY = this.boardTopWorldY;
+      const startY = 2.35;
+      const launchVelocity = 4.6;
+      const gravity = 10.5;
+      const shellHalfHeight = 0.49;
+      const landingY = shellBaseY + shellHalfHeight;
+      const impactTime = (launchVelocity + Math.sqrt(
+        launchVelocity * launchVelocity + 2 * gravity * (startY - landingY)
+      )) / gravity;
+      const spinX = 17.5;
+      const spinZ = 4.8;
+
+      if (this.coinFlipTime <= impactTime) {
+        const t = this.coinFlipTime;
+        this.flipCoin.position.y = startY + launchVelocity * t - 0.5 * gravity * t * t;
+        this.flipCoin.rotation.x = this.flipCoinBaseRotation.x + spinX * t;
+        this.flipCoin.rotation.z = this.flipCoinBaseRotation.z + spinZ * t;
+      } else {
+        const afterImpact = this.coinFlipTime - impactTime;
+        const bounceDuration = 0.48;
+        const bounceU = Math.min(1, afterImpact / bounceDuration);
+        const squash = Math.exp(-afterImpact * 24);
+        const bounce = Math.sin(bounceU * Math.PI) * 0.13 * (1 - bounceU);
+        const scaleY = 1 - 0.28 * squash;
+        this.flipCoin.scale.set(2 * (1 + 0.11 * squash), 2 * scaleY, 2 * (1 + 0.07 * squash));
+        this.flipCoin.position.y = shellBaseY + shellHalfHeight * scaleY + bounce;
+        this.flipCoin.rotation.x = this.flipCoinBaseRotation.x + spinX * impactTime + Math.sin(afterImpact * 18) * 0.22 * Math.exp(-afterImpact * 7);
+        this.flipCoin.rotation.z = this.flipCoinBaseRotation.z + spinZ * impactTime + Math.sin(afterImpact * 14) * 0.12 * Math.exp(-afterImpact * 8);
+      }
+
+      if (this.coinFlipTime >= impactTime + 0.72) {
         this.coinFlipTime = -1;
         this.spawnCaptureBurst(new THREE.Vector3(0, 1.6, 0), 14);
         this.flipCoin.visible = false;
