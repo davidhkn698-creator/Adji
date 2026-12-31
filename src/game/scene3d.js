@@ -74,6 +74,8 @@ export class AdjiScene3D {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.18;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.webglContextLost = false;
 
     // Camera
     this.camera = new THREE.PerspectiveCamera(
@@ -146,6 +148,9 @@ export class AdjiScene3D {
     this.mapProps = buildAllMapProps(this.scene);
     this.hands = new HandsController(this.scene);
     this.introState = null; // { elapsed, duration, endCamPos, resolve }
+    this.animationTime = 0;
+    this.currentMapTheme = null;
+    this.currentBoardTheme = null;
     this.bindEvents();
     this.applyCameraPreset('tactical', true);
 
@@ -745,6 +750,7 @@ export class AdjiScene3D {
    */
   applyMapTheme(mapTheme) {
     if (!mapTheme) return;
+    this.currentMapTheme = mapTheme;
     this.activeMapId = mapTheme.id;
     this.scene.background.setHex(mapTheme.bg);
     this.scene.fog.color.setHex(mapTheme.fog);
@@ -801,6 +807,7 @@ export class AdjiScene3D {
    */
   applyBoardTheme(boardTheme) {
     if (!boardTheme) return;
+    this.currentBoardTheme = boardTheme;
     this.woodMat.color.setHex(boardTheme.tint);
     this.woodMat.roughness = boardTheme.roughness;
     this.woodMat.metalness = boardTheme.metalness;
@@ -935,7 +942,7 @@ export class AdjiScene3D {
 
     return new Promise((resolve) => {
       this.introState = {
-        elapsed: 0,
+        startTime: performance.now(),
         duration: durationSec,
         endCamPos,
         cameraPath,
@@ -1380,6 +1387,24 @@ export class AdjiScene3D {
     this.callbacks.onLabelsUpdate(projected);
   }
 
+  restoreRendererState(reapplyThemes = false) {
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.18;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    if (reapplyThemes) {
+      if (this.currentMapTheme) this.applyMapTheme(this.currentMapTheme);
+      if (this.currentBoardTheme) this.applyBoardTheme(this.currentBoardTheme);
+    }
+
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.controls.update();
+    this.renderer.render(this.scene, this.camera);
+  }
+
   bindEvents() {
     this.onResize = () => {
       const w = window.innerWidth;
@@ -1390,6 +1415,27 @@ export class AdjiScene3D {
       this.applyCameraPreset(this.cameraMode, false);
     };
     window.addEventListener('resize', this.onResize);
+
+    this.onVisibilityChange = () => {
+      if (document.hidden) {
+        this.clock.stop();
+        return;
+      }
+      this.clock.start();
+      this.restoreRendererState(this.webglContextLost);
+      this.webglContextLost = false;
+    };
+    this.onWebGLContextLost = (event) => {
+      event.preventDefault();
+      this.webglContextLost = true;
+    };
+    this.onWebGLContextRestored = () => {
+      this.restoreRendererState(true);
+      this.webglContextLost = false;
+    };
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
+    this.canvas.addEventListener('webglcontextlost', this.onWebGLContextLost);
+    this.canvas.addEventListener('webglcontextrestored', this.onWebGLContextRestored);
 
     const getPitAtEvent = (e) => {
       const rect = this.canvas.getBoundingClientRect();
@@ -1445,12 +1491,15 @@ export class AdjiScene3D {
   animate() {
     this.rafId = requestAnimationFrame(() => this.animate());
     const dt = Math.min(this.clock.getDelta(), 0.05);
-    const t = this.clock.elapsedTime;
+    // Accumulate only rendered time. Clock.elapsedTime jumps forward while a
+    // mobile browser suspends the tab, which caused lighting/flicker changes.
+    this.animationTime += dt;
+    const t = this.animationTime;
 
     // A map-specific panorama travels around the landmark, then settles over the board.
     if (this.introState) {
-      this.introState.elapsed += dt;
-      const u = Math.min(1, this.introState.elapsed / this.introState.duration);
+      const elapsed = (performance.now() - this.introState.startTime) / 1000;
+      const u = Math.min(1, elapsed / this.introState.duration);
       const pathU = u * u * (3 - 2 * u);
       this.camera.position.copy(this.introState.cameraPath.getPoint(pathU));
       this.controls.target.copy(this.introState.targetPath.getPoint(pathU));
@@ -1626,6 +1675,9 @@ export class AdjiScene3D {
   dispose() {
     cancelAnimationFrame(this.rafId);
     window.removeEventListener('resize', this.onResize);
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
+    this.canvas.removeEventListener('webglcontextlost', this.onWebGLContextLost);
+    this.canvas.removeEventListener('webglcontextrestored', this.onWebGLContextRestored);
     this.canvas.removeEventListener('pointermove', this.onPointerMove);
     this.canvas.removeEventListener('pointerdown', this.onPointerDown);
     this.canvas.removeEventListener('pointerup', this.onPointerUp);
