@@ -218,6 +218,7 @@ let gameMode = 'ai'; // 'ai' | 'pvp' | 'online'
 let aiLevel = 'apprenti'; // 'apprenti' | 'ancien' | 'roi'
 let onlineRole = null; // 'host' (player 0) | 'guest' (player 1)
 let onlineConnected = false;
+let onlineOpponentName = 'Adversaire';
 let onlineMatchActive = false;
 let onlineStartPending = false;
 let selectedMapId = 'abomey'; // map id or 'random'
@@ -249,6 +250,19 @@ function setOpponentAvatar(src, label) {
   if (!avatar) return;
   if (avatar.getAttribute('src') !== src) avatar.src = src;
   avatar.alt = `Emblème du mode ${label}`;
+}
+
+function getLocalPlayerName() {
+  return String(profile.name || '').trim().slice(0, 16) || 'Joueur';
+}
+
+function getPlayerNameForSide(playerIndex) {
+  if (gameMode === 'ai') return playerIndex === 0 ? getLocalPlayerName() : levelLabel(aiLevel);
+  if (gameMode === 'online') {
+    const myPlayer = onlineRole === 'guest' ? 1 : 0;
+    return playerIndex === myPlayer ? getLocalPlayerName() : onlineOpponentName;
+  }
+  return playerIndex === 0 ? getLocalPlayerName() : 'Joueur 2';
 }
 
 function updateStatsUI() {
@@ -738,7 +752,7 @@ function updateHUD() {
   p1Card.classList.toggle('active', !isP0Turn && !state.gameOver);
 
   if (gameMode === 'ai') {
-    p0NameEl.textContent = 'Vous';
+    p0NameEl.textContent = getLocalPlayerName();
     p1NameEl.textContent = levelLabel(aiLevel);
     setOpponentAvatar(`/mode-${aiLevel}-emblem.jpg`, levelLabel(aiLevel));
     p0StatusEl.textContent = isP0Turn ? 'Votre tour' : 'En attente';
@@ -747,14 +761,14 @@ function updateHUD() {
   } else if (gameMode === 'online') {
     const myPlayer = onlineRole === 'guest' ? 1 : 0;
     const isMyTurn = state.turn === myPlayer;
-    p0NameEl.textContent = myPlayer === 0 ? 'Vous (Hôte)' : 'Adversaire';
-    p1NameEl.textContent = myPlayer === 1 ? 'Vous (Invité)' : 'Adversaire';
+    p0NameEl.textContent = getPlayerNameForSide(0);
+    p1NameEl.textContent = getPlayerNameForSide(1);
     setOpponentAvatar('/mode-online-emblem.svg', 'En ligne');
     p0StatusEl.textContent = isP0Turn ? 'Joue…' : 'En attente';
     p1StatusEl.textContent = !isP0Turn ? 'Joue…' : 'En attente';
     turnTextEl.textContent = isMyTurn ? 'À vous de jouer !' : 'Tour de l’adversaire…';
   } else {
-    p0NameEl.textContent = 'Joueur 1';
+    p0NameEl.textContent = getLocalPlayerName();
     p1NameEl.textContent = 'Joueur 2';
     setOpponentAvatar(gameMode === 'chrono' ? '/mode-chrono-emblem.svg' : '/mode-duel-emblem.svg', gameMode === 'chrono' ? 'Chrono' : 'Duel local');
     p0StatusEl.textContent = isP0Turn ? 'Rangée du bas' : 'En attente';
@@ -868,10 +882,10 @@ async function startNewGame({ forceNew = false } = {}) {
   if (introMatchupEl) {
     introMatchupEl.textContent =
       gameMode === 'ai'
-        ? `Vous  vs  ${levelLabel(aiLevel)}`
+        ? `${getLocalPlayerName()}  vs  ${levelLabel(aiLevel)}`
         : gameMode === 'online'
-        ? 'Duel en ligne'
-        : 'Joueur 1  vs  Joueur 2';
+        ? `${getPlayerNameForSide(0)}  vs  ${getPlayerNameForSide(1)}`
+        : `${getLocalPlayerName()}  vs  Joueur 2`;
   }
   introHud?.classList.remove('hidden');
 
@@ -937,9 +951,8 @@ function handleGameOver() {
     ? `Vous avez vaincu ${levelLabel(aiLevel)} !`
     : `${levelLabel(aiLevel)} remporte la manche. Prenez votre revanche !`;
 
-  document.getElementById('final-p0-name').textContent = gameMode === 'ai' ? 'Vous' : 'Joueur 1';
-  document.getElementById('final-p1-name').textContent =
-    gameMode === 'ai' ? levelLabel(aiLevel) : 'Joueur 2';
+  document.getElementById('final-p0-name').textContent = getPlayerNameForSide(0);
+  document.getElementById('final-p1-name').textContent = getPlayerNameForSide(1);
   document.getElementById('final-p0-score').textContent = p0;
   document.getElementById('final-p1-score').textContent = p1;
   document.getElementById('v-moves').textContent = state.moveCount;
@@ -1069,12 +1082,19 @@ const onlineRoom = new OnlineRoom({
     onlineMatchActive = false;
     onlineStartPending = false;
     gameMode = 'online';
+    onlineOpponentName = 'Adversaire';
+    onlineRoom.sendPlayerName(getLocalPlayerName());
     onlineStatusEl.textContent = role === 'host'
       ? 'Invité connecté ! Appuyez sur Jouer pour lancer la partie.'
       : 'Connecté au salon. En attente du lancement par l’hôte…';
     if (role === 'host') {
       onlineRoom.sendTheme(activeMap.id, activeBoard.id);
     }
+    updateHUD();
+  },
+  onPlayerName: (name) => {
+    onlineOpponentName = name;
+    updateHUD();
   },
   onTheme: (mapId, boardId) => {
     if (!MAPS.some((map) => map.id === mapId) || !BOARDS.some((board) => board.id === boardId)) return;
@@ -1357,9 +1377,8 @@ function openPauseMenu() {
   audio.playTap();
   audio.pauseMusic();
   isPaused = true;
-  document.getElementById('pause-p0-name').textContent = gameMode === 'ai' ? 'Vous' : 'Joueur 1';
-  document.getElementById('pause-p1-name').textContent =
-    gameMode === 'ai' ? levelLabel(aiLevel) : gameMode === 'online' ? 'Adversaire' : 'Joueur 2';
+  document.getElementById('pause-p0-name').textContent = getPlayerNameForSide(0);
+  document.getElementById('pause-p1-name').textContent = getPlayerNameForSide(1);
   document.getElementById('pause-p0-score').textContent = state.stores[0];
   document.getElementById('pause-p1-score').textContent = state.stores[1];
   document.getElementById('btn-pause-restart').textContent =
@@ -1703,8 +1722,10 @@ document.getElementById('trophy-decor-map')?.addEventListener('change', (event) 
 });
 
 document.getElementById('profile-name-input')?.addEventListener('input', (e) => {
-  profile.name = e.target.value.trim() || 'Joueur';
+  profile.name = e.target.value.slice(0, 16);
   saveProfile(profile);
+  if (onlineConnected) onlineRoom.sendPlayerName(getLocalPlayerName());
+  if (hasActiveMatch) updateHUD();
 });
 
 document.getElementById('btn-hand-homme')?.addEventListener('click', () => {

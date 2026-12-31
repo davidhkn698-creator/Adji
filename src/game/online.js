@@ -117,6 +117,9 @@ export class OnlineRoom {
         this.handleClockPong(msg);
       } else if (msg.type === 'theme') {
         this.callbacks.onTheme?.(msg.mapId, msg.boardId);
+      } else if (msg.type === 'player-name' && typeof msg.name === 'string') {
+        const name = msg.name.trim().slice(0, 16);
+        if (name) this.callbacks.onPlayerName?.(name);
       }
     });
 
@@ -139,6 +142,13 @@ export class OnlineRoom {
   sendTheme(mapId, boardId) {
     if (this.conn && this.conn.open) {
       this.conn.send({ type: 'theme', mapId, boardId });
+    }
+  }
+
+  sendPlayerName(name) {
+    const cleanName = String(name || '').trim().slice(0, 16);
+    if (cleanName && this.conn?.open) {
+      this.conn.send({ type: 'player-name', name: cleanName });
     }
   }
 
