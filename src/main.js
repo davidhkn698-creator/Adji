@@ -5,6 +5,7 @@ import {
   getLegalMoves,
   applyMove,
   chooseAIMove,
+  chooseBestMoveForPlayer,
 } from './game/adjiRules.js';
 import { AdjiScene3D } from './game/scene3d.js';
 import { audio } from './game/audio.js';
@@ -24,6 +25,7 @@ import {
 try { inject(); } catch {}
 
 const STORAGE_KEY = 'adji_benin_3d_stats_v1';
+const STRATEGY_ADVISOR_ID = 'skill_strategic_advisor';
 
 function loadStats() {
   try {
@@ -70,6 +72,7 @@ const p1Card = document.getElementById('score-card-p1');
 const turnTextEl = document.getElementById('turn-text');
 const turnTimerEl = document.getElementById('turn-timer');
 const btnUndo = document.getElementById('btn-undo');
+const btnStrategyAdvisor = document.getElementById('btn-strategy-advisor');
 const pauseOverlay = document.getElementById('pause-overlay');
 const btnResumeSaved = document.getElementById('btn-resume-saved');
 
@@ -226,6 +229,7 @@ let historyStack = [];
 let busy = false;
 let isPaused = false;
 let hasActiveMatch = false;
+let advisorHintPit = -1;
 let toastTimer = null;
 
 function levelLabel(level) {
@@ -276,6 +280,15 @@ function renderShopUI() {
       desc: m.id === 'kpassè' ? 'Forêt ancienne, grands arbres et pierres moussues' : 'Cour en terre et symbole stylisé de Dan',
       price: m.shopPrice, owned: ownedMaps.includes(m.id) });
   });
+  catalog.push({
+    type: 'skill',
+    uid: STRATEGY_ADVISOR_ID,
+    icon: '🧠',
+    title: 'Conseil stratégique',
+    desc: 'Révèle un coup conseillé par l’algorithme en Ancien, Roi et Chrono.',
+    price: 2000,
+    owned: ownedItems.includes(STRATEGY_ADVISOR_ID),
+  });
   [
     ['bracelet', HAND_ITEMS.bracelets, 'Bracelet'],
     ['ring', HAND_ITEMS.rings, 'Bague'],
@@ -322,6 +335,8 @@ function renderShopUI() {
           profile.ownedMaps = [...(profile.ownedMaps || []), entry.id];
           selectedMapId = entry.id;
           scene3D.applyMapTheme(MAPS.find((m) => m.id === entry.id));
+        } else if (entry.type === 'skill') {
+          profile.ownedItems = [...(profile.ownedItems || []), entry.uid];
         } else {
           profile.ownedItems = [...(profile.ownedItems || []), entry.uid];
           profile.handCustom[entry.catKey] = entry.id;
@@ -331,12 +346,20 @@ function renderShopUI() {
         saveProfile(profile);
         syncChipUI();
         updateStatsUI();
-        showCombo('ACHETÉ !', `${entry.title} équipé !`);
+        showCombo('ACHETÉ !', entry.type === 'skill' ? 'Conseil stratégique débloqué !' : `${entry.title} équipé !`);
       });
     }
+    const subtitle = entry.type === 'board'
+      ? 'Plateau royal'
+      : entry.type === 'map'
+      ? 'Nouvel environnement'
+      : entry.type === 'skill'
+      ? 'Compétence · Ancien · Roi · Chrono'
+      : 'Main 3D';
     card.innerHTML = `<div class="shop-big-icon">${entry.icon}</div>
       <div class="shop-card-title">${entry.title}</div>
-      <div class="shop-card-sub">${entry.type === 'board' ? 'Plateau royal' : entry.type === 'map' ? 'Nouvel environnement' : 'Main 3D'}</div>`;
+      <div class="shop-card-sub">${subtitle}</div>
+      ${entry.type === 'skill' ? `<div class="shop-card-desc">${entry.desc}</div>` : ''}`;
     card.appendChild(btn);
     list.appendChild(card);
   });
@@ -650,9 +673,22 @@ function updateHUD() {
       ((gameMode === 'ai' || gameMode === 'chrono') && state.turn === 0) ||
       (gameMode === 'online' && onlineConnected && state.turn === myPlayer));
   const legal = isHumanInputAllowed ? getLegalMoves(state, state.turn) : [];
-  // Green/red capture hints & 3D arc ONLY enabled in Apprenti mode!
-  const assistEnabled = gameMode === 'ai' && aiLevel === 'apprenti';
-  scene3D.setTurnContext(state.turn, legal, isHumanInputAllowed, assistEnabled);
+  const apprenticeAssist = gameMode === 'ai' && aiLevel === 'apprenti';
+  const advisorEligible =
+    (gameMode === 'ai' && (aiLevel === 'ancien' || aiLevel === 'roi')) || gameMode === 'chrono';
+  const advisorOwned = (profile.ownedItems || []).includes(STRATEGY_ADVISOR_ID);
+  btnStrategyAdvisor?.classList.toggle('hidden', !advisorOwned || !advisorEligible || state.gameOver);
+  if (btnStrategyAdvisor) {
+    btnStrategyAdvisor.disabled = busy || isPaused || state.turn !== 0;
+    btnStrategyAdvisor.textContent = advisorHintPit >= 0 ? '✦ Masquer conseil' : '✦ Conseil';
+  }
+  scene3D.setTurnContext(
+    state.turn,
+    legal,
+    isHumanInputAllowed,
+    apprenticeAssist || advisorHintPit >= 0,
+    advisorHintPit
+  );
   startChronoIfNeeded();
 }
 
@@ -709,6 +745,7 @@ async function startNewGame({ forceNew = false } = {}) {
   applySelectedThemes();
 
   state = createInitialState();
+  advisorHintPit = -1;
   historyStack = [];
   busy = true;
   isPaused = false;
@@ -809,6 +846,7 @@ function handleGameOver() {
 }
 
 async function executeMove(pitIndex) {
+  advisorHintPit = -1;
   const player = state.turn;
   const result = applyMove(state, pitIndex);
   if (!result) return;
@@ -1153,6 +1191,32 @@ applySelectedThemes();
 // UI Buttons
 document.getElementById('btn-play').addEventListener('click', startNewGame);
 document.getElementById('btn-play-quick')?.addEventListener('click', startNewGame);
+btnStrategyAdvisor?.addEventListener('click', () => {
+  const advisorOwned = (profile.ownedItems || []).includes(STRATEGY_ADVISOR_ID);
+  const advisorEligible =
+    (gameMode === 'ai' && (aiLevel === 'ancien' || aiLevel === 'roi')) || gameMode === 'chrono';
+  if (!advisorOwned || !advisorEligible || busy || isPaused || state.gameOver || state.turn !== 0) return;
+
+  if (advisorHintPit >= 0) {
+    advisorHintPit = -1;
+    btnStrategyAdvisor.textContent = '✦ Conseil';
+    const legal = getLegalMoves(state, state.turn);
+    scene3D.setTurnContext(state.turn, legal, true, false, -1);
+    return;
+  }
+
+  const level = gameMode === 'ai' ? aiLevel : 'ancien';
+  advisorHintPit = chooseBestMoveForPlayer(state, state.turn, level);
+  if (advisorHintPit === null || advisorHintPit < 0) {
+    advisorHintPit = -1;
+    return;
+  }
+  btnStrategyAdvisor.textContent = '✦ Masquer conseil';
+  const legal = getLegalMoves(state, state.turn);
+  scene3D.setTurnContext(state.turn, legal, true, true, advisorHintPit);
+  audio.playTap();
+  showCombo('CONSEIL STRATÉGIQUE', `L’algorithme conseille la case ${advisorHintPit + 1}.`);
+});
 document.getElementById('btn-rematch').addEventListener('click', () => {
   if (gameMode === 'online' && onlineConnected) {
     if (onlineRole === 'host') beginOnlineMatch();

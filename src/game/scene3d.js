@@ -910,12 +910,12 @@ export class AdjiScene3D {
     }
   }
 
-  setTurnContext(turn, legalMoves, interactive, assistEnabled = false) {
+  setTurnContext(turn, legalMoves, interactive, assistEnabled = false, advisorPitIndex = -1) {
     this.currentTurn = turn;
     this.legalMoves = new Set(legalMoves);
     this.interactive = interactive;
     this.assistEnabled = assistEnabled;
-    this.updatePreviewHighlights(-1);
+    this.updatePreviewHighlights(advisorPitIndex);
   }
 
   /**

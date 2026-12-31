@@ -295,3 +295,20 @@ export function chooseAIMove(state, level = 'ancien') {
 
   return bestMoves[Math.floor(Math.random() * bestMoves.length)];
 }
+
+/** Return a minimax recommendation for either side without changing state. */
+export function chooseBestMoveForPlayer(state, player, level = 'ancien') {
+  if (player === 1) return chooseAIMove(state, level);
+  if (player !== 0) return null;
+
+  // The evaluator is written from player 1's perspective. Rotate the ring by
+  // six pits and swap stores so player 0 can use the same proven search.
+  const mirroredState = {
+    ...state,
+    pits: state.pits.slice(6).concat(state.pits.slice(0, 6)),
+    stores: [state.stores[1], state.stores[0]],
+    turn: 1,
+  };
+  const mirroredMove = chooseAIMove(mirroredState, level);
+  return mirroredMove === null ? null : (mirroredMove + 6) % 12;
+}
