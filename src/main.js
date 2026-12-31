@@ -232,6 +232,11 @@ let isPaused = false;
 let hasActiveMatch = false;
 let advisorHintPit = -1;
 let toastTimer = null;
+let rewardNoticeTimer = null;
+let rewardNoticeQueue = [];
+let rewardNoticeActive = false;
+let rewardNoticeEndAt = 0;
+const REWARD_NOTICE_MS = 3200;
 
 function levelLabel(level) {
   if (level === 'apprenti') return 'Apprenti';
@@ -547,6 +552,8 @@ function syncTrophiesForMap(mapId) {
 
 function recordProgressionMatch(wonByP0, isDraw) {
   const prevLvl = getLevelInfo(profile.xp).level;
+  const unlockedBefore = new Set(TROPHIES.filter((t) => t.unlock(profile)).map((t) => t.id));
+  const rewardNotices = [];
   profile.played += 1;
   profile.xp += 35;
 
@@ -571,7 +578,6 @@ function recordProgressionMatch(wonByP0, isDraw) {
   }
 
   // Check & automatically claim newly completed challenges!
-  let unlockedMsg = '';
   CHALLENGES.forEach((ch) => {
     if (
       !profile.claimedChallenges.includes(ch.id) &&
@@ -580,20 +586,21 @@ function recordProgressionMatch(wonByP0, isDraw) {
       profile.claimedChallenges.push(ch.id);
       stats.coins += ch.rewardCoins;
       profile.xp += ch.rewardXp;
-      unlockedMsg = `Défi réussi : ${ch.title} (+${ch.rewardCoins} 🪙)`;
+      rewardNotices.push({ title: 'DÉFI ACCOMPLI !', sub: `${ch.title} · +${ch.rewardCoins} cauris · +${ch.rewardXp} XP`, icon: '🎁' });
     }
   });
 
   const newLvl = getLevelInfo(profile.xp).level;
+  if (newLvl > prevLvl) {
+    rewardNotices.unshift({ title: `NIVEAU ${newLvl} !`, sub: getLevelInfo(profile.xp).title, icon: '⭐' });
+  }
+  TROPHIES.filter((t) => !unlockedBefore.has(t.id) && t.unlock(profile)).forEach((t) => {
+    rewardNotices.push({ title: 'TROPHÉE DÉBLOQUÉ !', sub: t.title, trophyId: t.id, icon: t.icon });
+  });
   saveProfile(profile);
   saveStats(stats);
   renderProfileUI();
-
-  if (newLvl > prevLvl) {
-    showCombo(`NIVEAU ${newLvl} !`, getLevelInfo(profile.xp).title);
-  } else if (unlockedMsg) {
-    showCombo('DÉFI ACCOMPLI !', unlockedMsg);
-  }
+  queueRewardNotices(rewardNotices);
 }
 
 function addCoins(amount) {
@@ -603,7 +610,7 @@ function addCoins(amount) {
   updateStatsUI();
 }
 
-function showCombo(title, sub) {
+function showCombo(title, sub, duration = 1550) {
   clearTimeout(toastTimer);
   comboTitle.textContent = title;
   comboSub.textContent = sub;
@@ -614,7 +621,45 @@ function showCombo(title, sub) {
   comboToast.style.animation = '';
   toastTimer = setTimeout(() => {
     comboToast.classList.add('hidden');
-  }, 1550);
+  }, duration);
+}
+
+function queueRewardNotices(notices) {
+  rewardNoticeQueue.push(...notices);
+  if (rewardNoticeActive || !rewardNoticeQueue.length) return;
+  showNextRewardNotice();
+}
+
+function showNextRewardNotice() {
+  const banner = document.getElementById('reward-banner');
+  const art = document.getElementById('reward-art');
+  const next = rewardNoticeQueue.shift();
+  if (!next) {
+    banner?.classList.add('hidden');
+    rewardNoticeActive = false;
+    rewardNoticeTimer = null;
+    updateHUD();
+    return;
+  }
+
+  rewardNoticeActive = true;
+  rewardNoticeEndAt = Date.now() + REWARD_NOTICE_MS;
+  document.getElementById('reward-title').textContent = next.title;
+  document.getElementById('reward-sub').textContent = next.sub;
+  if (art) {
+    art.className = next.trophyId ? 'reward-art trophy-art' : 'reward-art';
+    if (next.trophyId) art.dataset.trophy = next.trophyId;
+    else delete art.dataset.trophy;
+    art.textContent = next.trophyId ? '' : next.icon || '🏆';
+  }
+  banner?.classList.remove('hidden');
+  updateHUD();
+  rewardNoticeTimer = setTimeout(showNextRewardNotice, REWARD_NOTICE_MS);
+}
+
+function getRewardNoticeRemainingMs() {
+  if (!rewardNoticeActive) return 0;
+  return Math.max(0, rewardNoticeEndAt - Date.now()) + rewardNoticeQueue.length * REWARD_NOTICE_MS;
 }
 
 // Initialize 3D Scene
@@ -656,6 +701,12 @@ const scene3D = new AdjiScene3D(canvas, {
           : `+${count} graines pour ${levelLabel(aiLevel)}`
         : `+${count} graines pour Joueur ${player + 1}`;
     showCombo(label, who);
+    if (player === 0 && count >= 5 && profile.bestCapture < 5) {
+      profile.bestCapture = count;
+      saveProfile(profile);
+      renderProfileUI();
+      queueRewardNotices([{ title: 'TROPHÉE DÉBLOQUÉ !', sub: 'Main d’Or', trophyId: 't_rafle', icon: '✨' }]);
+    }
   },
   onLabelsUpdate: (projected) => {
     const show = !hud.classList.contains('hidden');
@@ -713,7 +764,7 @@ function updateHUD() {
 
   btnUndo.classList.toggle(
     'hidden',
-    historyStack.length === 0 || busy || state.gameOver || gameMode === 'online'
+    historyStack.length === 0 || busy || rewardNoticeActive || state.gameOver || gameMode === 'online'
   );
 
   const myPlayer = gameMode === 'online' ? (onlineRole === 'guest' ? 1 : 0) : state.turn;
@@ -721,6 +772,7 @@ function updateHUD() {
     !state.gameOver &&
     !busy &&
     !isPaused &&
+    !rewardNoticeActive &&
     (gameMode === 'pvp' ||
       ((gameMode === 'ai' || gameMode === 'chrono') && state.turn === 0) ||
       (gameMode === 'online' && onlineConnected && state.turn === myPlayer));
@@ -731,7 +783,7 @@ function updateHUD() {
   const advisorOwned = (profile.ownedItems || []).includes(STRATEGY_ADVISOR_ID);
   btnStrategyAdvisor?.classList.toggle('hidden', !advisorOwned || !advisorEligible || state.gameOver);
   if (btnStrategyAdvisor) {
-    btnStrategyAdvisor.disabled = busy || isPaused || state.turn !== 0;
+    btnStrategyAdvisor.disabled = busy || isPaused || rewardNoticeActive || state.turn !== 0;
     btnStrategyAdvisor.textContent = advisorHintPit >= 0 ? '✦ Masquer conseil' : '✦ Conseil';
   }
   scene3D.setTurnContext(
@@ -837,6 +889,7 @@ function handleGameOver() {
   const p1 = state.stores[1];
   const wonByP0 = state.winner === 0;
   const isDraw = state.winner === 'draw';
+  const coinsBeforeRewards = stats.coins;
 
   if (gameMode === 'ai' || gameMode === 'online' || gameMode === 'chrono') {
     const myIdx = gameMode === 'online' && onlineRole === 'guest' ? 1 : 0;
@@ -859,6 +912,10 @@ function handleGameOver() {
     }
     saveStats(stats);
     recordProgressionMatch(iWon, isDraw);
+    const coinsEarned = stats.coins - coinsBeforeRewards;
+    if (coinsEarned > 0) {
+      queueRewardNotices([{ title: 'CAURIS GAGNÉS !', sub: `+${coinsEarned} cauris ajoutés`, icon: '🪙' }]);
+    }
     updateStatsUI();
   }
 
@@ -895,7 +952,7 @@ function handleGameOver() {
 
   setTimeout(() => {
     victoryOverlay.classList.remove('hidden');
-  }, 550);
+  }, Math.max(550, getRewardNoticeRemainingMs() + 120));
 }
 
 async function executeMove(pitIndex) {
@@ -925,25 +982,31 @@ async function executeMove(pitIndex) {
   if ((gameMode === 'ai' || gameMode === 'chrono') && state.turn === 1 && !isPaused) {
     busy = true;
     updateHUD();
-    setTimeout(async () => {
-      if (isPaused || state.gameOver) {
-        busy = false;
-        updateHUD();
-        return;
-      }
-      const aiPit = chooseAIMove(state, aiLevel);
-      if (aiPit === null) {
-        busy = false;
-        updateHUD();
-        return;
-      }
-      await executeMove(aiPit);
-    }, 520);
+    setTimeout(continueAITurnWhenReady, 520);
   }
 }
 
+function continueAITurnWhenReady() {
+  if (isPaused || state.gameOver || state.turn !== 1) {
+    busy = false;
+    updateHUD();
+    return;
+  }
+  if (rewardNoticeActive) {
+    setTimeout(continueAITurnWhenReady, 160);
+    return;
+  }
+  const aiPit = chooseAIMove(state, aiLevel);
+  if (aiPit === null) {
+    busy = false;
+    updateHUD();
+    return;
+  }
+  void executeMove(aiPit);
+}
+
 async function handleHumanMove(pitIndex) {
-  if (busy || state.gameOver) return;
+  if (busy || rewardNoticeActive || state.gameOver) return;
   if (gameMode === 'online') {
     if (!onlineConnected) return;
     onlineRoom.sendMove(pitIndex);
@@ -1323,11 +1386,7 @@ function resumeMatch() {
   scene3D.syncState(state);
   updateHUD();
   if (gameMode === 'ai' && state.turn === 1 && !busy) {
-    setTimeout(async () => {
-      if (isPaused || state.gameOver || state.turn !== 1) return;
-      const aiPit = chooseAIMove(state, aiLevel);
-      if (aiPit !== null) await executeMove(aiPit);
-    }, 420);
+    setTimeout(continueAITurnWhenReady, 420);
   }
 }
 

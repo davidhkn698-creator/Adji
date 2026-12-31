@@ -127,6 +127,58 @@ body,
   gap: 2px;
 }
 
+.reward-banner {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 90;
+  width: min(440px, calc(100vw - 20px));
+  min-height: 76px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 8px 13px;
+  border: 1px solid rgba(255, 213, 112, .88);
+  border-radius: 16px;
+  color: #fff3d5;
+  background: linear-gradient(135deg, rgba(30, 18, 10, .97), rgba(86, 47, 17, .96));
+  box-shadow: 0 12px 32px rgba(0,0,0,.62), 0 0 22px rgba(234,179,56,.34);
+  backdrop-filter: blur(12px);
+  pointer-events: none;
+  animation: rewardBannerEnter .28s cubic-bezier(.2,.8,.25,1) both;
+}
+
+.reward-art {
+  width: 50px;
+  height: 58px;
+  flex: 0 0 50px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--gold-bright);
+  background: rgba(234,179,56,.14);
+  font-size: 28px;
+}
+
+.reward-art.trophy-art {
+  width: 50px;
+  height: 58px;
+  background-color: #f7f4eb;
+  background-size: 200% 300%;
+  border-color: rgba(255,224,155,.8);
+}
+
+.reward-copy { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.reward-copy strong { color: #f4cf70; font: 800 14px/1.2 'Cinzel', serif; letter-spacing: .045em; }
+.reward-copy > span { font-size: 13px; line-height: 1.25; }
+.reward-copy small { color: rgba(255,239,207,.66); font-size: 10px; }
+
+@keyframes rewardBannerEnter {
+  from { opacity: 0; transform: translate(-50%, -10px) scale(.96); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
 #combo-title {
   font-family: 'Cinzel', serif;
   font-size: clamp(20px, 5vw, 28px);
