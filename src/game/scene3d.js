@@ -808,6 +808,16 @@ export class AdjiScene3D {
   }
 
   buildTrophyDecorations() {
+    this.trophySourceImage = new Image();
+    this.trophyCutoutTextures = new Map();
+    this.trophySourceImage.decoding = 'async';
+    this.trophySourceImage.onload = () => {
+      for (const [id, ids] of Object.entries(this.trophyDecorations)) {
+        this.setTrophyDecorations(id, ids, true);
+      }
+    };
+    this.trophySourceImage.src = '/trophy-awards.jpg';
+
     for (const map of MAPS) {
       const group = new THREE.Group();
       group.visible = false;
@@ -818,10 +828,43 @@ export class AdjiScene3D {
     this.setTrophyDecorations('abomey', []);
   }
 
-  setTrophyDecorations(mapId, trophyIds = []) {
+  createTrophyCutoutTexture(id) {
+    if (this.trophyCutoutTextures.has(id)) return this.trophyCutoutTextures.get(id);
+    if (!this.trophySourceImage?.complete || !this.trophySourceImage.naturalWidth) return null;
+    // Tight crop around each of the six photographic awards on the sprite sheet.
+    const crops = {
+      t_seed: [200, 0, 120, 145], t_rafle: [490, 0, 105, 145],
+      t_win: [165, 135, 175, 150], t_amazone: [500, 128, 80, 162],
+      t_ancien: [225, 280, 70, 170], t_roi: [500, 280, 105, 170],
+    };
+    const [x, y, width, height] = crops[id] || crops.t_seed;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(this.trophySourceImage, x, y, width, height, 0, 0, width, height);
+    const pixels = ctx.getImageData(0, 0, width, height);
+    for (let i = 0; i < pixels.data.length; i += 4) {
+      const r = pixels.data[i];
+      const g = pixels.data[i + 1];
+      const b = pixels.data[i + 2];
+      const low = Math.min(r, g, b);
+      const high = Math.max(r, g, b);
+      if (low > 242 && high - low < 12) pixels.data[i + 3] = 0;
+      else if (low > 229 && high - low < 14) pixels.data[i + 3] = Math.round((242 - low) / 13 * 255);
+    }
+    ctx.putImageData(pixels, 0, 0);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
+    this.trophyCutoutTextures.set(id, texture);
+    return texture;
+  }
+
+  setTrophyDecorations(mapId, trophyIds = [], force = false) {
     const nextIds = [...new Set(trophyIds)];
     const previousIds = this.trophyDecorations[mapId] || [];
-    if (previousIds.length === nextIds.length && previousIds.every((id, index) => id === nextIds[index])) return;
+    if (!force && previousIds.length === nextIds.length && previousIds.every((id, index) => id === nextIds[index])) return;
     this.trophyDecorations[mapId] = nextIds;
     const group = this.trophyDecorGroups?.get(mapId);
     if (!group) return;
@@ -829,55 +872,47 @@ export class AdjiScene3D {
       object.geometry?.dispose();
       const materials = Array.isArray(object.material) ? object.material : [object.material];
       materials.forEach((material) => {
-        material?.map?.dispose();
+        if (material?.map && ![...this.trophyCutoutTextures.values()].includes(material.map)) {
+          material.map.dispose();
+        }
         material?.dispose();
       });
     });
     group.clear();
-    const styles = {
-      t_seed: [0x8f9873, '◆'], t_rafle: [0xc99846, '✋'], t_win: [0x9b5a33, '◉'],
-      t_amazone: [0x8b5738, '⌁'], t_ancien: [0x70462d, 'Ⅰ'], t_roi: [0xe3b94d, '♛'],
-    };
     const ids = nextIds.slice(0, 6);
     ids.forEach((id, index) => {
-      const [color, mark] = styles[id] || [0xc99846, '◆'];
-      const x = (index - (ids.length - 1) / 2) * 1.55;
-      const z = -3.35;
-      const brass = new THREE.MeshStandardMaterial({ color: 0xc89a45, metalness: 0.78, roughness: 0.25 });
-      const stone = new THREE.MeshStandardMaterial({ color: 0x342319, metalness: 0.14, roughness: 0.55 });
-      const artifact = new THREE.MeshStandardMaterial({ color, metalness: id === 't_seed' || id === 't_ancien' ? 0.12 : 0.68, roughness: 0.28 });
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.4, 0.16, 24), brass);
-      base.position.set(x, GROUND_Y + 0.08, z);
+      const row = Math.floor(index / 3);
+      const col = index % 3;
+      const rowCount = Math.min(3, ids.length - row * 3);
+      const x = (col - (rowCount - 1) / 2) * 3;
+      const z = row === 0 ? 2.02 : -2.02;
+      const surfaceY = this.boardTopWorldY + 0.018;
+      const brass = new THREE.MeshStandardMaterial({ color: 0xc89a45, metalness: 0.78, roughness: 0.24 });
+      const darkWood = new THREE.MeshStandardMaterial({ color: 0x342319, metalness: 0.08, roughness: 0.52 });
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.075, 0.36), darkWood);
+      base.position.set(x, surfaceY + 0.038, z);
       base.castShadow = true;
+      base.receiveShadow = true;
       group.add(base);
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 0.48, 16), brass);
-      stem.position.set(x, GROUND_Y + 0.4, z);
-      stem.castShadow = true;
-      group.add(stem);
-      const top = new THREE.Mesh(
-        id === 't_roi' ? new THREE.CylinderGeometry(0.15, 0.28, 0.44, 8) : new THREE.SphereGeometry(0.25, 18, 14),
-        artifact
-      );
-      top.position.set(x, GROUND_Y + 0.77, z);
-      top.castShadow = true;
-      group.add(top);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.035, 8, 24), brass);
-      ring.position.set(x, GROUND_Y + 0.59, z);
-      ring.rotation.x = Math.PI / 2;
-      group.add(ring);
-      // A small dark plinth gives each award a carved, museum-display finish.
-      const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.1, 0.36), stone);
-      plaque.position.set(x, GROUND_Y + 0.18, z + 0.02);
-      group.add(plaque);
-      const canvas = document.createElement('canvas');
-      canvas.width = 128; canvas.height = 64;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#f2d27a'; ctx.font = 'bold 40px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(mark, 64, 32);
-      const texture = new THREE.CanvasTexture(canvas);
-      const badge = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.21), new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.DoubleSide }));
-      badge.position.set(x, GROUND_Y + 0.77, z + 0.27);
-      group.add(badge);
+      const inlay = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.018, 0.38), brass);
+      inlay.position.set(x, surfaceY + 0.082, z);
+      group.add(inlay);
+
+      const texture = this.createTrophyCutoutTexture(id);
+      if (texture) {
+        const imageMaterial = new THREE.MeshBasicMaterial({
+          map: texture,
+          transparent: true,
+          alphaTest: 0.08,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          toneMapped: false,
+        });
+        const artifact = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.67), imageMaterial);
+        artifact.position.set(x, surfaceY + 0.43, z + (row === 0 ? 0.17 : -0.17));
+        artifact.rotation.y = row === 0 ? 0 : Math.PI;
+        group.add(artifact);
+      }
     });
     group.visible = this.currentMapTheme?.id === mapId;
   }
